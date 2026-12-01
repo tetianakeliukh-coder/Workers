@@ -877,7 +877,7 @@
   var MANDATORY = 'Mandatory, Legal, Development';
 
   var SENT_BACK = {
-    by: 'Smith, John', at: '3 May 2025', step: 'SME Review',
+    by: 'Smith, John', at: '3 May 2025', step: 'Enter personal info',
     text: 'The photo of the back of the licence is cut off \u2014 the expiry row is not readable. Please retake it and upload both sides.'
   };
 
@@ -1034,7 +1034,10 @@
     }
     /* The status keeps its own name; what happened to it rides beside it
        as a tag, with the comment on hover rather than in the table. */
-    var status = Shell.highlight(r.back ? r.back.step : (r.reason || ''), q);
+    var status = Shell.highlight(r.back ? r.back.step : (r.reason || ''), q) +
+      (r.back ? '<span class="tag-rej" data-tip="' + Shell.esc(r.back.text) + ' \u2014 ' +
+                Shell.esc(shortName(r.back.by)) + ', ' + Shell.esc(r.back.at) + '">' +
+                TAGNOTE + 'Rejected</span>' : '');
     /* The warm row means one thing only: it is assigned to you. */
     return '<tr class="' + (r.you ? 'old-flag' : '') + '">' +
       '<td><span class="old-doc"><span class="old-bang">' + BANG + '</span>' +
