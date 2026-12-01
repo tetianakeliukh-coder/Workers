@@ -836,6 +836,14 @@
   <button type="button" data-ui="new">New</button>
 </div>
 
+<!-- Both documents screens in one switch, so a demo never has to
+     route through another module to get between them. -->
+<div class="vp-switch" id="screen-switch" role="group" aria-label="Screen">
+  <span class="sw-label">Screen</span>
+  <button type="button" data-go="documents-module.html">Documents module</button>
+  <button type="button" data-go="worker-documents.html" class="on">Worker documents</button>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script src="assets/shell.js"></script>
@@ -2131,6 +2139,14 @@
   });
 
   applyRole();
+  /* data-go buttons are navigation, so the dock leaves their state
+     alone — the page you are on marks itself. */
+  var scr = document.getElementById('screen-switch');
+  if (scr) scr.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-go]');
+    if (b) location.href = b.getAttribute('data-go');
+  });
+
   render();
 })();
 </script>
