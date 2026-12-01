@@ -13,6 +13,16 @@ body { font-family: var(--fs-sans); -webkit-font-smoothing: antialiased; }
 .page { display: flex; min-height: 100vh; }
 
 /* ─── Sidebar ─────────────────────────────────────────────────────────── */
+/* The sidebar is built by script, so the empty <aside> has to hold its
+   own width from the first paint — otherwise every page lands with the
+   content at the left edge and then shoves it 222px across. */
+#shell-sidebar {
+  width: 222px; flex-shrink: 0; min-height: 100vh; height: 100vh;
+  position: sticky; top: 0;
+  background: var(--white); border-right: 1px solid var(--grey-350);
+}
+#shell-sidebar.collapsed { width: 68px; }
+
 .sidebar {
   width: 222px; flex-shrink: 0;
   display: flex; flex-direction: column; justify-content: space-between;
@@ -644,6 +654,26 @@ body.shell-mobile .q-fab { bottom: 20px; right: 20px; }
   font-family: var(--fs-sans); font-size: 13px; font-weight: 500;
 }
 .proto-panel .proto-row .vp-switch.is-action button:hover { background: var(--grey-100); }
+/* Every screen used to describe its own switcher, so a screen that
+   forgot got raw browser buttons in the dock. The look lives here now;
+   a page that still defines its own is loaded later and still wins. */
+.vp-switch {
+  position: fixed; right: 20px; bottom: 20px; z-index: 400;
+  display: inline-flex; align-items: center; padding: 4px; gap: 2px; border-radius: 10px;
+  background: var(--white); border: 1px solid var(--grey-350); box-shadow: var(--shadow-dropdown);
+}
+.vp-switch .sw-label, .vp-switch .vp-label {
+  padding: 0 8px 0 6px; font-size: 12px; font-weight: 500; color: var(--grey-600); white-space: nowrap;
+}
+.vp-switch button {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 12px; border: none; border-radius: 7px; cursor: pointer;
+  background: none; color: var(--grey-700);
+  font-family: var(--fs-sans); font-size: 13px; font-weight: 500; white-space: nowrap;
+}
+.vp-switch button:hover { background: var(--grey-100); color: var(--text-main); }
+.vp-switch button.on { background: var(--bg-blue-light); color: var(--primary); }
+
 /* Three classes, to outrank the per-screen rules that pin each switcher
    to its own corner — those live in the page, which is loaded after. */
 .proto-panel .proto-row .vp-switch {

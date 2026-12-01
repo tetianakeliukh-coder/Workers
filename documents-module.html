@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Documents — OPMS</title>
+<link rel="stylesheet" href="assets/tokens.css" />
+<link rel="stylesheet" href="assets/shell.css" />
+<style>
+  /* ─── Documents module ──────────────────────────────────────────────
+     The module list and the Workflows popup, traced from Figma (OPMS
+     Drafts, page Workflow(docs)): the popup is 1792x568 inset 64/40 in a
+     1920 frame, its list column 320 with 52px rows, its buttons 28 tall.
+     New here is Reject — everything else already existed and is copied.
+
+     Names the popup code uses, mapped onto the shared tokens so the
+     Figma sizes can be carried over unchanged. */
+  :root {
+    --ink: var(--text-main); --ink-2: var(--text-87);
+    --grey: var(--grey-700); --grey-2: var(--grey-600);
+    --line: var(--grey-300); --line-2: var(--grey-200);
+    --link: var(--primary); --blue: var(--primary);
+    --green: #289E1A; --red: var(--rej);
+    --amber: #b54708; --rej: #A60D1F; --amber-bg: #fdecd8; --amber-line: #f3d7b4;
+    --fs: var(--fs-sans);
+  }
+
+  .doc-title {
+    font-family: var(--fs-roboto); font-weight: 700; font-size: 28px;
+    line-height: 34px; letter-spacing: 0.2px; color: var(--black);
+  }
+  .head-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .head-row .sp { display: flex; align-items: flex-end; gap: 12px; }
+
+  /* The view selector keeps its label in the notch, as the file draws it. */
+  .view-field { position: relative; }
+  .view-field label {
+    position: absolute; top: -7px; left: 10px; padding: 0 4px; background: var(--white);
+    font-size: 11px; color: var(--grey-600);
+  }
+  .view-field select {
+    appearance: none; height: 36px; min-width: 180px; padding: 0 36px 0 12px; cursor: pointer;
+    font-family: var(--fs-sans); font-size: 14px; color: var(--text-main); background: var(--white);
+    border: 1px solid var(--grey-350); border-radius: 8px;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none'%3E%3Cpath d='M4 6.5l4 4 4-4' stroke='%23667085' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+  }
+  .view-field select:focus { outline: none; border-color: var(--primary); }
+
+  .tabs { display: flex; align-items: center; gap: 24px; border-bottom: 1px solid var(--grey-300); }
+  .tab {
+    position: relative; background: none; border: none; cursor: pointer;
+    font-family: var(--fs-sans); font-size: 14px; line-height: 18px;
+    color: var(--grey-700); padding: 10px 2px 12px; white-space: nowrap;
+  }
+  .tab:hover { color: var(--text-main); }
+  .tab.active { color: var(--primary); font-weight: 500; }
+  .tab.active::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: -1px;
+    height: 2px; background: var(--primary); border-radius: 1px;
+  }
+
+  .doc-search { width: 260px; margin-bottom: 16px; }
+  .doc-search .search-bar { height: 36px; border-radius: 8px; }
+  .head-row .btn-primary { height: 36px; border-radius: 8px; }
+
+  /* What is waiting on you, said once above the table rather than on
+     every row. */
+  .mine-bar {
+    display: flex; align-items: center; gap: 8px; padding: 12px 16px;
+    background: #fdf6ec; border-radius: 8px; font-size: 14px; color: var(--text-main);
+    margin-bottom: 16px;
+  }
+  .mine-bar .bullet { color: #e88f1a; }
+  .mine-bar .n {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+    background: #e88f1a; color: var(--white); font-size: 12px; font-weight: 600;
+  }
+  .mine-bar .shut { margin-left: auto; background: none; border: none; cursor: pointer; color: var(--grey-600); display: flex; }
+  .mine-bar .shut:hover { color: var(--text-main); }
+
+  .table-card { border: 1px solid var(--grey-300); border-radius: 12px; overflow: hidden; background: var(--white); }
+  .doc-table { min-width: 1180px; }
+  .doc-table th, .doc-table td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .doc-table th { position: relative; }
+  /* Rows waiting on you carry the same warm wash as the bar that counts them. */
+  tbody tr.mine { background: #fdf6ec; }
+  tbody tr.mine:hover { background: #fbefdd; }
+
+  .who-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .worker-link { color: var(--text-main); text-decoration: none; }
+  .worker-link:hover { color: var(--primary); text-decoration: underline; }
+  .av {
+    width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600; color: var(--white);
+  }
+  .you {
+    display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 4px;
+    margin-left: 6px; background: #5577ff; color: var(--white); font-size: 11px; font-weight: 500;
+  }
+  /* The status chip is a rounded rectangle, not a capsule: 120x24 at
+     radius 6, with a 4px square dot — straight off the Figma frame. */
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px; height: 24px; padding: 0 8px;
+    border-radius: 6px; background: rgba(126, 105, 216, 0.1); color: #5b49a8;
+    font-size: 12px; line-height: 24px; white-space: nowrap;
+  }
+  .pill::before {
+    content: ''; width: 4px; height: 4px; border-radius: 2px; background: currentColor; flex-shrink: 0;
+  }
+  .pill.ok { background: rgba(40, 158, 26, 0.1); color: #289E1A; }
+  /* Where it stands in the flow, said once and in words. */
+  .step-of { font-size: 13px; color: var(--grey-600); white-space: nowrap; }
+  /* Two steps centred, with a fixed link between them — stretched
+     across the window they read as a cut-off line. */
+  .stepper.task { justify-content: center; max-width: none; }
+  .stepper.task .st { flex: 0 0 auto; }
+  .stepper.task .link { flex: 0 0 72px; margin: 0 16px; }
+
+  /* The table is wider than the window, and the actions are the reason
+     anyone scrolls — so they stay pinned to the right instead. */
+  th.col-act, td.col-act {
+    position: sticky; right: 0; z-index: 2; text-align: right;
+    background: var(--white); box-shadow: -8px 0 8px -8px rgba(16, 24, 40, 0.14);
+  }
+  thead th.col-act { z-index: 3; }
+  tbody tr.mine td.col-act { background: #fdf6ec; }
+  tbody tr:hover td.col-act { background: #fafbfe; }
+  tbody tr.mine:hover td.col-act { background: #fbefdd; }
+  td.act { text-align: right; }
+  .row-actions { display: inline-flex; align-items: center; gap: 10px; justify-content: flex-end; }
+  .row-actions .btn-text { font-size: 14px; }
+  .cell-empty { color: var(--grey-400); }
+
+  /* A document sent back shows the reason under its name — the table has
+     no spare column and the name cell has the width. */
+  .back-note {
+    display: flex; align-items: baseline; gap: 6px; margin-top: 4px;
+    font-size: 12px; line-height: 17px; color: var(--grey-700); white-space: nowrap;
+  }
+  .back-note b { color: var(--amber); font-weight: 600; }
+  .back-note .txt { overflow: hidden; text-overflow: ellipsis; }
+
+  /* ─── Workflows popup ─────────────────────────────────────────────
+     Traced from the exported frame (1792x568): radius 16, a rule under
+     the 52px header, a rule down the list at x=320, the detail card
+     543 wide at x=336, and another rule at x=896 before the viewer. */
+  .wf-scrim {
+    display: none; position: fixed; inset: 0; z-index: 300;
+    background: var(--overlay, rgba(16, 24, 40, 0.45)); padding: 40px 64px;
+    align-items: flex-start; justify-content: center;
+  }
+  .wf-scrim.open { display: flex; }
+  .wf-modal {
+    background: var(--white); border: 1px solid var(--grey-300); border-radius: 16px;
+    width: 100%; max-width: 1792px; height: 568px;
+    display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--shadow-dialog);
+  }
+  .wf-head {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 52px; padding: 0 16px; flex-shrink: 0; border-bottom: 1px solid var(--grey-300);
+  }
+  .wf-head .t { font-family: var(--fs-roboto); font-size: 20px; font-weight: 700; color: var(--black); }
+  .wf-x { background: none; border: none; cursor: pointer; color: #424242; padding: 2px; display: flex; }
+  .wf-x:hover { color: var(--black); }
+
+  .wf { flex: 1; display: flex; min-height: 0; }
+
+  .wf-list { width: 320px; flex-shrink: 0; padding: 8px 16px; border-right: 1px solid var(--grey-300); }
+  .wf-list .h {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 52px; font-size: 14px; font-weight: 600; color: var(--text-main);
+  }
+  .wf-list .h button {
+    width: 20px; height: 20px; border: none; background: none; cursor: pointer;
+    color: #0033ff; display: flex; align-items: center; justify-content: center;
+  }
+  .wf-item {
+    display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 12px;
+    border-radius: 8px; font-size: 14px; color: var(--text-87); cursor: pointer;
+  }
+  .wf-item::before { content: ''; width: 6px; height: 6px; border-radius: 3px; background: #e88f1a; flex-shrink: 0; }
+  
+  .wf-item.ghost::before { background: transparent; }
+  .wf-item.on { background: #eee; font-weight: 600; color: var(--text-main); }
+  .wf-item.on::before { background: transparent; }
+
+  .wf-right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .wf-top {
+    display: flex; align-items: center; gap: 12px; height: 52px; flex-shrink: 0;
+    padding: 0 16px 0 20px; border-bottom: 1px solid var(--grey-300);
+  }
+  .wf-top .t { font-size: 16px; font-weight: 700; color: var(--text-main); }
+  .wf-top .sp { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .only-look { font-size: 13px; color: var(--grey-600); white-space: nowrap; }
+
+  /* Both popup buttons are 28 tall with an 8px radius. */
+  .wf-modal .btn-primary, .wf-modal .btn-blue, .wf-modal .btn-outline {
+    height: 36px; border-radius: 8px; font-size: 14px; padding: 0 16px;
+  }
+  .btn-blue {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    cursor: pointer; white-space: nowrap; font-family: var(--fs-sans); font-weight: 500;
+    background: var(--white); border: 1px solid #0033ff; color: #0033ff;
+  }
+  .btn-blue:hover { background: var(--bg-blue-light); }
+  .btn-blue:disabled { opacity: 0.5; cursor: default; }
+
+  .wf-body { flex: 1; display: flex; min-height: 0; }
+  .details { width: 576px; flex-shrink: 0; padding: 24px; border-right: 1px solid var(--grey-300); overflow: auto; }
+  .details-card { border: 1px solid var(--grey-300); border-radius: 12px; padding: 16px; }
+  .details-card .h { font-size: 16px; font-weight: 700; margin-bottom: 10px; color: var(--text-main); }
+  .drow { display: flex; gap: 10px; font-size: 14px; line-height: 30px; }
+  .drow .k { width: 196px; flex-shrink: 0; color: var(--grey-600); }
+  .drow .v { color: var(--text-main); min-width: 0; display: flex; align-items: center; gap: 8px; }
+  .pencil { color: var(--primary); }
+  .pencil:hover { color: var(--primary-dark); }
+  .history {
+    display: inline-flex; align-items: center; gap: 7px; margin-top: 12px;
+    background: none; border: none; padding: 0; cursor: pointer;
+    font-family: var(--fs-sans); font-size: 14px; font-weight: 600; color: #0033ff;
+  }
+  .history:hover { text-decoration: underline; }
+
+  /* The viewer: a grey bed with the document on it, or the empty note. */
+  .attach { flex: 1; min-width: 0; background: #f3f4f6; overflow: auto; padding: 24px; }
+  .attach.empty {
+    background: var(--white); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px; text-align: center;
+  }
+  .attach .msg { font-size: 15px; line-height: 22px; color: var(--text-87); max-width: 230px; }
+  .ring {
+    width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--green); color: var(--green);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .sheet {
+    width: 100%; max-width: 844px; margin: 0 auto; background: var(--white);
+    border-radius: 8px; padding: 24px 28px; min-height: 100%;
+  }
+  .sheet h4 { margin: 0 0 3px; font-size: 13px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; }
+  .sheet .sub { font-size: 11px; color: var(--grey-600); margin-bottom: 16px; }
+  .sheet .blk { border-top: 1px solid var(--grey-200); padding-top: 12px; margin-top: 12px; }
+  .sheet .blk .bh { font-size: 11px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; color: var(--grey-600); margin-bottom: 8px; }
+  .sheet .r { display: flex; gap: 10px; font-size: 13px; line-height: 22px; text-align: left; }
+  .sheet .r .k { width: 170px; flex-shrink: 0; color: var(--grey-600); }
+
+  /* The form opens inside the popup, the list still in view. */
+  .back {
+    display: inline-flex; align-items: center; gap: 8px; background: none; border: none;
+    padding: 0; cursor: pointer; font-family: var(--fs-sans); font-size: 14px; color: var(--grey-700);
+  }
+  .back:hover { color: var(--text-main); }
+  .wf-form-head {
+    flex-shrink: 0; padding: 12px 16px 12px 20px; border-bottom: 1px solid var(--grey-300);
+  }
+  .wf-form-head .ttl { font-family: var(--fs-roboto); font-size: 20px; font-weight: 700; line-height: 26px; margin-top: 4px; }
+  .wf-form-body { flex: 1; min-height: 0; overflow: auto; padding: 24px; }
+  /* The hand-off is short and carries a dropdown, so it never scrolls
+     and never clips the panel. */
+  .wf-hand { flex: 1; min-height: 0; padding: 24px; overflow: visible; }
+  /* Cancel and Next come after the thing they act on, not above it. */
+  .wf-foot {
+    display: flex; justify-content: flex-end; gap: 8px; flex-shrink: 0;
+    padding: 16px 24px; border-top: 1px solid var(--grey-300);
+  }
+  .formio {
+    border: 1px dashed var(--grey-350); border-radius: 12px; padding: 16px 16px 4px;
+    background: #fcfcfd; max-width: 620px; margin: 0 auto;
+  }
+  .formio .tag {
+    font-size: 10px; letter-spacing: 0.4px; text-transform: uppercase; color: var(--grey-600);
+    display: block; margin-bottom: 12px;
+  }
+  .hand-off { max-width: 560px; margin: 0 auto; overflow: visible; }
+  .hand-off .lead { margin-bottom: 18px; }
+
+  /* Why it came back, drawn exactly as the Leave Request card draws it:
+     an outlined box in #A60D1F, who and when on the first line, the
+     comment under it. */
+  .wf-banner {
+    max-width: 540px; margin: 0 auto 24px; padding: 12px; border-radius: 8px;
+    border: 1px solid var(--rej); background: var(--white);
+  }
+  .wf-banner .top { display: flex; align-items: baseline; gap: 12px; }
+  .wf-banner .who { font-size: 14px; font-weight: 500; line-height: 20px; color: var(--text-main); }
+  .wf-banner .when { margin-left: auto; font-size: 13px; line-height: 20px; color: var(--grey-600); }
+  .wf-banner .txt { margin-top: 2px; font-size: 14px; line-height: 20px; color: var(--text-main); }
+
+  /* The same red, and the same chip, as the card's Rejected tag. */
+  .tag-rej {
+    display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px 0 7px; margin-left: 8px;
+    border-radius: 6px; background: rgba(166, 13, 31, 0.2); color: var(--rej);
+    font-size: 12px; font-weight: 500; cursor: default;
+  }
+
+  /* ─── The small dialogs, on the shell's own modal ───────────────── */
+  .modal.dlg { max-width: 600px; overflow: visible; }
+  .modal.rj { max-width: 520px; overflow: visible; }
+  .dlg .modal-body, .rj .modal-body { padding: 20px 24px 8px; overflow: visible; }
+  .lead { font-size: 14px; line-height: 21px; color: var(--text-87); margin: 0 0 12px; }
+  .lead b { font-weight: 600; color: var(--text-main); }
+
+  .stepcard {
+    display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; overflow: visible;
+    background: var(--white); border: 1px solid var(--grey-300); border-radius: 12px;
+  }
+  .stepcard .row { display: flex; align-items: center; gap: 12px; }
+  .stepcard .col { display: flex; flex-direction: column; min-width: 0; }
+  .stepcard .dd-wrap { display: block; }
+  .stepcard .dd-trigger { width: 100%; }
+  .stepcard .tick { color: var(--green); display: flex; flex-shrink: 0; }
+  .stepcard .lbl { font-size: 12px; color: var(--grey-700); line-height: 16px; }
+  .stepcard .nm { font-size: 16px; }
+  .stepcard .nm { font-size: 15px; font-weight: 600; line-height: 20px; color: var(--text-main); }
+  .stepcard .add {
+    margin-left: auto; background: none; border: none; cursor: pointer; padding: 0;
+    font-family: var(--fs-sans); font-size: 14px; font-weight: 600; color: var(--primary);
+  }
+  .stepcard .add:hover { text-decoration: underline; }
+
+  .f { margin-bottom: 16px; }
+  .f label.l { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; color: var(--text-main); }
+  .f label.l .req { color: var(--rej); }
+  .sel, .f textarea, .formio input.t {
+    width: 100%; font-family: var(--fs-sans); font-size: 14px; color: var(--text-main);
+    border: 1px solid var(--grey-350); border-radius: 8px; background: var(--white);
+    padding: 0 12px; height: 36px;
+  }
+  .sel {
+    appearance: none; padding-right: 36px; cursor: pointer;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none'%3E%3Cpath d='M4 6.5l4 4 4-4' stroke='%23667085' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+  }
+  .sel:disabled { background-color: var(--grey-100); color: var(--grey-700); cursor: default; }
+  .f textarea { height: auto; min-height: 96px; padding: 8px 12px; line-height: 20px; resize: vertical; }
+  .sel:focus, .f textarea:focus, .formio input.t:focus { outline: none; border-color: var(--primary); }
+  /* The hint holds two lines whatever it says, so swapping the step
+     above it doesn't shove the next field up and down. */
+  .f .hint {
+    display: block; margin-top: 6px; min-height: 32px;
+    font-size: 12px; line-height: 16px; color: var(--grey-600);
+  }
+
+  /* ─── How many steps there are, and where this one sits ────────────
+     The question the form never answered: four steps, you are on the
+     second, two are already done. */
+  /* ─── Steps ───────────────────────────────────────────────────────
+     Material UI's anatomy, because that is what the devs will reach for:
+     a 24px circle with the step number, the label beside it, and one
+     continuous line between steps. Three changes of our own — a done
+     step is a green tick in an outline circle, the step you are on is
+     dark rather than blue (blue means you can click it), and where it
+     goes next is said in words, not in colour. */
+  .stepper { display: flex; align-items: center; width: 100%; margin: 0 0 24px; }
+  .stepper .st { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .stepper .link { flex: 1; height: 1px; background: var(--grey-300); margin: 0 12px; min-width: 16px; }
+  .stepper .link.done { background: #289E1A; }
+
+  .stepper .dot {
+    width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 500;
+    background: var(--white); border: 1px solid var(--grey-350); color: var(--grey-600);
+  }
+  .stepper .st.done .dot { border-color: #289E1A; color: #289E1A; }
+  .stepper .st.now .dot { background: var(--primary); border-color: var(--primary); color: var(--white); }
+
+  .stepper .lab { min-width: 0; }
+  .stepper .nm {
+    display: block; font-size: 13px; line-height: 18px; color: var(--grey-700);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .stepper .st.now .nm { color: var(--text-main); font-weight: 600; }
+  .stepper .st.done .nm { color: var(--text-87); }
+  .stepper .who {
+    display: block; font-size: 11px; line-height: 15px; color: var(--grey-600);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* ─── Our dropdown, in a form field ────────────────────────────── */
+  .f .dd-wrap { display: block; }
+  .f .dd-trigger { width: 100%; justify-content: space-between; }
+  .f .dd-trigger.ph { color: var(--grey-600); }
+  .f .dd-trigger:disabled {
+    background: var(--grey-100); color: var(--text-87); cursor: default; border-color: var(--grey-300);
+  }
+  .f .dd-trigger:disabled .dd-caret { opacity: 0.4; }
+  .f .dd-panel, .stepcard .dd-panel { left: 0; right: 0; width: auto; max-height: 240px; overflow: auto; border-radius: 12px; }
+  .dd-panel.up { top: auto; bottom: calc(100% + 6px); }
+  .f .dd-item .sub { display: block; font-size: 12px; color: var(--grey-600); }
+  .f .dd-item { height: auto; min-height: 36px; padding: 8px 12px; align-items: flex-start; }
+  .count { margin-top: 6px; text-align: right; font-size: 12px; color: var(--grey-600); }
+
+  /* A toast you can take back, as the file draws it. */
+  .toast {
+    position: fixed; left: 20px; bottom: 20px; z-index: 400; max-width: 460px;
+    display: flex; align-items: flex-start; gap: 14px;
+    padding: 12px 14px; border-radius: 8px; background: var(--white); color: var(--text-main);
+    border: 1px solid var(--grey-300); box-shadow: var(--shadow-dropdown);
+    font-size: 13px; line-height: 18px; opacity: 0; transform: translateY(6px);
+    transition: opacity var(--t-fast), transform var(--t-fast); pointer-events: none;
+  }
+  .toast.on { opacity: 1; transform: none; pointer-events: auto; }
+  .toast .ok { color: var(--green); flex-shrink: 0; margin-top: 1px; }
+  .toast .undo {
+    background: none; border: none; padding: 0; cursor: pointer; flex-shrink: 0;
+    font-family: var(--fs-sans); font-size: 13px; font-weight: 600; color: var(--primary);
+  }
+  .toast .undo:hover { text-decoration: underline; }
+  .toast .shut { background: none; border: none; padding: 0; cursor: pointer; color: var(--grey-600); display: flex; flex-shrink: 0; }
+
+  .panel-empty {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 72px 24px; border: 1px solid var(--grey-350); border-radius: 12px;
+    background: var(--white); text-align: center;
+  }
+  .panel-empty .t { font-size: 16px; font-weight: 600; color: var(--text-main); }
+  .panel-empty .s { font-size: 14px; color: var(--grey-600); }
+  .tab-panel { display: none; }
+  .tab-panel.visible { display: block; }
+</style>
+</head>
+<body data-module="documents">
+
+<div class="page">
+  <aside id="shell-sidebar"></aside>
+
+  <main class="main">
+    <div class="content">
+
+      <div class="head-row">
+        <h1 class="doc-title">Documents</h1>
+        <div class="sp">
+          <div class="view-field">
+            <label for="view">View</label>
+            <select id="view">
+              <option>All records</option>
+              <option>Assigned to me</option>
+              <option>My team</option>
+            </select>
+          </div>
+          <button class="btn-primary" type="button" id="upload">Upload</button>
+        </div>
+      </div>
+
+      <div class="tabs" id="tabs" role="tablist">
+        <button class="tab active" type="button" role="tab" data-tab="workflows">Pending Workflows (6)</button>
+        <button class="tab" type="button" role="tab" data-tab="uploads">Pending Uploads (12)</button>
+        <button class="tab" type="button" role="tab" data-tab="completed">Completed</button>
+        <button class="tab" type="button" role="tab" data-tab="rejected">Rejected</button>
+        <button class="tab" type="button" role="tab" data-tab="archived">Archived</button>
+      </div>
+
+      <div class="doc-search search-wrap">
+        <label class="search-bar">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 10.5l3 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          <input class="search-input-el" id="search" type="text" placeholder="Search" autocomplete="off" />
+          <button class="search-clear" id="search-clear" type="button" aria-label="Clear search">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          </button>
+        </label>
+      </div>
+
+      <div class="tab-panel visible" id="panel-workflows"></div>
+
+      <div class="tab-panel" id="panel-uploads">
+        <div class="panel-empty"><span class="t">Pending uploads</span>
+          <span class="s">This tab hasn&rsquo;t been designed yet.</span></div>
+      </div>
+      <div class="tab-panel" id="panel-completed">
+        <div class="panel-empty"><span class="t">Completed documents</span>
+          <span class="s">This tab hasn&rsquo;t been designed yet.</span></div>
+      </div>
+      <div class="tab-panel" id="panel-rejected">
+        <div class="panel-empty"><span class="t">Rejected documents</span>
+          <span class="s">This tab hasn&rsquo;t been designed yet.</span></div>
+      </div>
+      <div class="tab-panel" id="panel-archived">
+        <div class="panel-empty"><span class="t">Archived documents</span>
+          <span class="s">This tab hasn&rsquo;t been designed yet.</span></div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- ── Workflows, the popup the module already has ──────────────────── -->
+<div class="wf-scrim" id="wf-scrim" role="dialog" aria-modal="true" aria-labelledby="wf-title">
+  <div class="wf-modal">
+    <div class="wf-head">
+      <span class="t" id="wf-title">Workflows</span>
+      <button class="wf-x" type="button" data-wf-close aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="wf-rule"></div>
+    <div id="wf-body" style="flex:1; display:flex; min-height:0"></div>
+  </div>
+</div>
+
+<!-- ── Reject: our Leave Requests dialog, two fields richer ─────────── -->
+<div class="modal-backdrop" id="rj-modal" role="dialog" aria-modal="true" aria-labelledby="rj-title">
+  <div class="modal rj">
+    <div class="modal-header">
+      <div class="modal-heading"><span class="modal-title" id="rj-title">Reject</span></div>
+      <button class="modal-close" type="button" data-close aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="modal-body" id="rj-body"></div>
+    <div class="modal-footer">
+      <div class="modal-footer-actions">
+        <button class="btn-outline" type="button" data-close>Cancel</button>
+        <button class="btn-primary" type="button" id="rj-save" disabled>Reject</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Assigning the next step, and editing the current one ─────────── -->
+<div class="modal-backdrop" id="dlg-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+  <div class="modal dlg">
+    <div class="modal-header">
+      <div class="modal-heading"><span class="modal-title" id="dlg-title">Thank you!</span></div>
+      <button class="modal-close" type="button" data-close aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="modal-body" id="dlg-body"></div>
+    <div class="modal-footer"><div class="modal-footer-actions" id="dlg-foot"></div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="assets/shell.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var el = function (id) { return document.getElementById(id); };
+  var esc = Shell.esc, hl = Shell.highlight;
+
+  var I = {
+    collapse:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M13 3.5v9M9.5 8h-7M5 5l-3 3 3 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    pencil:  '<svg width="16" height="16" viewBox="0 0 16 16" fill="none">' +
+             '<path d="M11.2 2.13a1.3 1.3 0 0 1 1.84 0l.83.83a1.3 1.3 0 0 1 0 1.84l-7.3 7.3-2.9.73.73-2.9z" ' +
+             'stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>' +
+             '<path d="M10.3 3.4l2.3 2.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+    out:     '<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M9.5 2.5H13.5V6.5M13.5 2.5L7.6 8.4M12 9.4v3a1.1 1.1 0 0 1-1.1 1.1H3.6a1.1 1.1 0 0 1-1.1-1.1V5.1A1.1 1.1 0 0 1 3.6 4h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    arrow:   '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M6.5 3.5L2.5 8l4 4.5M2.8 8H13" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    tickRing:'<svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="11" r="8.6" stroke="currentColor" stroke-width="1.6"/><path d="M7.4 11.2l2.6 2.6 4.6-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    tick:    '<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M5.6 10.2l3 3 5.8-6.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    note:    '<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M14 7.8a5 5 0 0 1-7.2 4.5L3.4 13.4l1.1-3.1A5 5 0 1 1 14 7.8z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+    kebab:   '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="3.5" r="1.3" fill="currentColor"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="8" cy="12.5" r="1.3" fill="currentColor"/></svg>'
+  };
+
+  /* A tag that says there is something written behind it. */
+  var TAGNOTE = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
+    '<path d="M14 7.8a5 5 0 0 1-7.2 4.5L3.4 13.4l1.1-3.1A5 5 0 1 1 14 7.8z" ' +
+    'stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+
+  var ME = (Shell.account && Shell.account.name) || 'Rhye, Olivia';
+  var GROUPS = {
+    'Worker':                ['the worker'],
+    'Subject Matter Expert': [ME, 'Stone, Emma', 'Oyelaran, Dana'],
+    'Assessor':              ['Sith, John', 'Whitely, Mark'],
+    'Manager':               ['Prompers, Stijn', ME]
+  };
+
+  /* ─── Rows, as the module lists them ───────────────────────────── */
+  var AV = ['#5577ff', '#289E1A', '#e88f1a', '#8775da', '#d92d20', '#0ba5ec'];
+  var ROWS = [
+    { id: 'r1', doc: 'VOC 123', worker: 'Stone, Emma',   form: 'VOC 123 SME Form',   modBy: 'Stone, Emma', modOn: '3 May 2025' },
+    { id: 'r2', doc: 'VOC 124', worker: 'Brown, Olivia', form: 'VOC 124 SME Form',   modBy: 'Stone, Emma', modOn: '1 May 2025' },
+    { id: 'r3', doc: 'Drivers licence', worker: 'Sith, John', form: 'Licence check', modBy: 'Sith, John',  modOn: '1 May 2025' },
+    { id: 'r4', doc: 'Passport', worker: 'Adams, Sophia', form: 'Passport check',    modBy: 'Sith, John',  modOn: '7 May 2025' },
+    { id: 'r5', doc: 'Passport', worker: 'Brown, Olivia', form: 'Passport check',    modBy: 'Brown, Olivia', modOn: '1 May 2025' },
+    { id: 'r6', doc: 'HWRL',     worker: 'Sith, John',   form: 'HWRL assessment',    modBy: 'Sith, John',  modOn: '1 May 2025' }
+  ];
+  ROWS.forEach(function (r, i) { r.tint = AV[i % AV.length]; });
+
+  /* The flow Stijn drew: worker, SME, assessor, manager. A step with a
+     date is done; the first without one is where the document sits.
+     Reject clears that step and the ones after it — which is also what
+     leaves the PDF, because the PDF is the done steps. */
+  function buildFlow(row, at) {
+    var f = [
+      { name: 'Enter personal info', group: 'Worker', isWorker: true,
+        fields: [['Full name', row.worker], ['Employee number', 'E-10' + row.id.slice(1) + '8'], ['Machine', 'Telehandler']] },
+      { name: 'SME Review', group: 'Subject Matter Expert',
+        fields: [['Practical observed', 'Yes'], ['Load chart understood', 'Yes'], ['Hours on machine', '120']] },
+      { name: 'Assessor Review', group: 'Assessor', approve: true },
+      { name: 'Manager Approval', group: 'Manager', approve: true }
+    ];
+    var upto = { 'SME Review': 1, 'Assessor Review': 2 }[at];
+    for (var i = 0; i < upto; i++) {
+      f[i].at = i === 0 ? '28 Apr 2025' : row.modOn;
+      f[i].by = i === 0 ? row.worker : row.modBy;
+    }
+    if (upto < f.length) f[upto].by = f[upto].isWorker ? row.worker : null;
+    return f;
+  }
+
+  var FLOWS = {};
+  ROWS[0].at = 'SME Review';      ROWS[0].assigned = ME;
+  ROWS[1].at = 'SME Review';      ROWS[1].assigned = ME;
+  ROWS[2].at = 'Assessor Review'; ROWS[2].assigned = null;
+  ROWS[3].at = 'Assessor Review'; ROWS[3].assigned = null;
+  ROWS[4].at = 'Assessor Review'; ROWS[4].assigned = 'Brown, Olivia';
+  ROWS[5].at = 'SME Review';      ROWS[5].assigned = 'Sith, John';
+
+  /* One row arrives already sent back, so the case is on the screen
+     without anyone having to act it out first. */
+  ROWS[3].back = {
+    by: 'Sith, John', at: '7 May 2025', step: 'SME Review',
+    text: 'The hours on the machine do not match the logbook. Please check and redo the assessment.'
+  };
+  ROWS[3].assigned = 'Adams, Sophia';
+
+  function flowOf(row) {
+    if (!FLOWS[row.id]) {
+      var f = buildFlow(row, row.at);
+      /* A row that arrives already sent back has that step, and the ones
+         after it, open again. */
+      if (row.back) {
+        var i = f.map(function (s) { return s.name; }).indexOf(row.back.step);
+        if (i !== -1) for (var k = i; k < f.length; k++) delete f[k].at;
+        row.wasBack = true;
+      }
+      var now = f.filter(function (s) { return !s.at; })[0];
+      if (now && row.assigned) now.by = row.assigned;
+      FLOWS[row.id] = f;
+    }
+    return FLOWS[row.id];
+  }
+  function doneSteps(flow) { return flow.filter(function (s) { return s.at; }); }
+  function current(flow) {
+    for (var i = 0; i < flow.length; i++) if (!flow[i].at) return flow[i];
+    return null;
+  }
+  /* Where a document may go from here: on, or back to something done. */
+  function handOptions(flow, step) {
+    var i = flow.indexOf(step);
+    var fwd = flow.filter(function (o, n) { return n > i && !o.at; });
+    var back = flow.filter(function (o, n) { return n < i && o.at; });
+    return fwd.concat(back);
+  }
+
+  function firstOpenAfter(flow, step) {
+    for (var i = flow.indexOf(step) + 1; i < flow.length; i++) if (!flow[i].at) return flow[i];
+    return null;
+  }
+  function rowById(id) { return ROWS.filter(function (r) { return r.id === id; })[0]; }
+  function shortName(n) {
+    var p = String(n).split(',');
+    return p.length > 1 ? p[1].trim().charAt(0) + '. ' + p[0].trim() : n;
+  }
+  function today() {
+    var M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], d = new Date();
+    return d.getDate() + ' ' + M[d.getMonth()] + ' ' + d.getFullYear();
+  }
+  function assigneeOf(row) {
+    var now = current(flowOf(row));
+    return now ? (now.isWorker ? row.worker : now.by) : null;
+  }
+  function defaultAssignee(step, row) {
+    if (step.isWorker) return row.worker;
+    var g = GROUPS[step.group] || [];
+    /* The one who sent it back takes it again — if they still may. If
+       they may not, it is left blank rather than guessed at. */
+    if (row.back) return g.indexOf(row.back.by) !== -1 ? row.back.by : '';
+    if (step.by && g.indexOf(step.by) !== -1) return step.by;
+    return g[0] || '';
+  }
+  function peopleFor(step, row) {
+    return step.isWorker ? [row.worker] : (GROUPS[step.group] || []);
+  }
+
+  /* ─── A toast that can be taken back ───────────────────────────── */
+  var toastTimer = null, undoFn = null;
+  function toast(msg, undo) {
+    undoFn = undo || null;
+    el('toast').innerHTML = '<span class="ok">' + I.tick + '</span><span>' + esc(msg) + '</span>' +
+      (undoFn ? '<button class="undo" type="button" data-undo>Undo</button>' : '') +
+      '<button class="shut" type="button" data-shut aria-label="Dismiss">' +
+      '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>';
+    el('toast').classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, 7000);
+  }
+  function hideToast() { el('toast').classList.remove('on'); undoFn = null; }
+  el('toast').addEventListener('click', function (e) {
+    if (e.target.closest('[data-shut]')) { hideToast(); return; }
+    if (e.target.closest('[data-undo]') && undoFn) { var f = undoFn; hideToast(); f(); }
+  });
+  function snapshot(row) {
+    return { row: JSON.parse(JSON.stringify(row)), flow: JSON.parse(JSON.stringify(flowOf(row))) };
+  }
+  function restore(snap, row) {
+    Object.keys(row).forEach(function (k) { delete row[k]; });
+    Object.keys(snap.row).forEach(function (k) { row[k] = snap.row[k]; });
+    FLOWS[row.id] = snap.flow;
+    closeWf(); render();
+  }
+
+  /* ─── The list ─────────────────────────────────────────────────── */
+  var state = { query: '', barShut: false };
+
+  var COLS = [
+    { k: 'doc',   w: 230, label: 'Document' },
+    { k: 'who',   w: 230, label: 'Worker' },
+    { k: 'st',    w: 180, label: 'Status' },
+    { k: 'asg',   w: 200, label: 'Assigned to' },
+    { k: 'mby',   w: 190, label: 'Last Modified By' },
+    { k: 'mon',   w: 180, label: 'Last Modified Date' },
+    { k: 'act',   w: 150, label: 'Actions' }
+  ];
+
+  function matches(r, q) {
+    if (!q) return true;
+    var now = current(flowOf(r));
+    var hay = [r.doc, r.worker, now && now.name, assigneeOf(r), r.modBy, r.modOn,
+               r.back && r.back.text, r.back && r.back.by];
+    return hay.some(function (v) { return v && String(v).toLowerCase().indexOf(q) !== -1; });
+  }
+
+  function rowHtml(r, q) {
+    var flow = flowOf(r), now = current(flow);
+    var asg = assigneeOf(r);
+    var mine = asg === ME;
+    var action = r.back ? 'Complete' : (mine ? 'Review' : 'Open');
+    return '<tr class="' + (mine ? 'mine' : '') + '">' +
+      '<td class="col-doc"><span>' + hl(r.doc, q) + '</span></td>' +
+      '<td class="col-who"><span class="who-cell">' +
+        '<span class="av" style="background:' + r.tint + '">' + esc(Shell.initials(r.worker)) + '</span>' +
+        '<a class="worker-link" href="worker-documents.html">' + hl(r.worker, q) + '</a></span></td>' +
+      '<td class="col-st">' + (now
+        ? '<span class="pill' + (now.approve ? ' ok' : '') + '">' + hl(now.name, q) + '</span>'
+        : '<span class="pill ok">Completed</span>') + '</td>' +
+      '<td class="col-asg">' + (asg
+        ? hl(shortName(asg), q) + (mine ? '<span class="you">You</span>' : '')
+        : '<span class="cell-empty">&ndash;</span>') + '</td>' +
+      '<td class="col-mby">' + hl(shortName(r.modBy), q) + '</td>' +
+      '<td class="col-mon">' + hl(r.modOn, q) + '</td>' +
+      '<td class="col-act act"><span class="row-actions">' +
+        '<button class="btn-text" type="button" data-open="' + r.id + '">' + action + '</button>' +
+        '<button class="kebab" type="button" data-kebab="' + r.id + '" aria-label="More actions">' + I.kebab + '</button>' +
+      '</span></td>' +
+    '</tr>';
+  }
+
+  function render() {
+    var q = state.query.toLowerCase();
+    var rows = ROWS.filter(function (r) { return matches(r, q); });
+    var mineCount = ROWS.filter(function (r) { return assigneeOf(r) === ME; }).length;
+
+    if (!rows.length) {
+      el('panel-workflows').innerHTML = '<div class="panel-empty"><span class="t">No documents found</span>' +
+        '<span class="s">Nothing matches &ldquo;' + esc(state.query) + '&rdquo;.</span></div>';
+      return;
+    }
+    el('panel-workflows').innerHTML =
+      (mineCount && !state.barShut
+        ? '<div class="mine-bar"><span class="bullet">&bull;</span>' +
+          '<span>You have <span class="n">' + mineCount + '</span> records assigned to you that require your action &mdash; highlighted below.</span>' +
+          '<button class="shut" type="button" id="bar-shut" aria-label="Dismiss">' +
+          '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></div>'
+        : '') +
+      '<div class="table-card"><div class="table-scroll"><table class="doc-table">' +
+        '<colgroup>' + COLS.map(function (c) { return '<col class="col-' + c.k + '" style="width:' + c.w + 'px" />'; }).join('') + '</colgroup>' +
+        '<thead><tr>' + COLS.map(function (c) {
+          return '<th class="col-' + c.k + '" data-w="' + c.k + '">' + c.label + Shell.colGrip() + '</th>';
+        }).join('') + '</tr></thead>' +
+        '<tbody>' + rows.map(function (r) { return rowHtml(r, state.query); }).join('') + '</tbody>' +
+      '</table></div></div>';
+
+    var shut = el('bar-shut');
+    if (shut) shut.addEventListener('click', function () { state.barShut = true; render(); });
+    var t = el('panel-workflows').querySelector('table');
+    if (t) Shell.initColResize(t, { cols: COLS });
+    if (Shell.initTips) Shell.initTips(el('panel-workflows'));
+  }
+
+  /* ─── The Workflows popup ──────────────────────────────────────── */
+  var POP = { row: null, screen: 'wf', answers: null };
+
+  /* The card writes its date 10.10.2026, so this one does too. */
+  function dots(d) {
+    var M = {Jan:'01',Feb:'02',Mar:'03',Apr:'04',May:'05',Jun:'06',
+             Jul:'07',Aug:'08',Sep:'09',Oct:'10',Nov:'11',Dec:'12'};
+    var m = String(d).match(/^(\d{1,2})\s+(\w{3})\s+(\d{4})$/);
+    return m ? ('0' + m[1]).slice(-2) + '.' + (M[m[2]] || '01') + '.' + m[3] : d;
+  }
+
+  function bannerHtml(row) {
+    return '<div class="wf-banner">' +
+      '<div class="top"><span class="who">' + esc(row.back.by) + '</span>' +
+              '<span class="when">' + esc(dots(row.back.at)) + '</span></div>' +
+      '<div class="txt">' + esc(row.back.text) + '</div></div>';
+  }
+
+  function sheetHtml(row, flow) {
+    return '<div class="sheet"><h4>Verification of Competency</h4>' +
+      '<div class="sub">' + esc(row.form) + ' &middot; ' + esc(row.worker) + '</div>' +
+      doneSteps(flow).map(function (s) {
+        return '<div class="blk"><div class="bh">' + esc(s.name) + '</div>' +
+          (s.fields || []).map(function (f) {
+            return '<div class="r"><span class="k">' + esc(f[0]) + '</span><span>' + esc(f[1]) + '</span></div>';
+          }).join('') + '</div>';
+      }).join('') + '</div>';
+  }
+
+  /* ─── Shared pieces ────────────────────────────────────────────── */
+  var CARET = '<svg class="dd-caret" width="14" height="14" viewBox="0 0 16 16" fill="none">' +
+    '<path d="M4 6.5l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var CHECK = '<svg class="dd-check" viewBox="0 0 16 16" fill="none">' +
+    '<path d="M3 8.5l3.2 3.2L13 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  /* The kit's dropdown rather than a browser select, so Send back to and
+     Assign to look like every other control on the screen. */
+  function picker(id, items, value, placeholder) {
+    var chosen = items.filter(function (o) { return o.v === value; })[0];
+    /* With one option there is nothing to choose: it is shown, filled in
+       and disabled, rather than pretending to be a question. */
+    if (items.length === 1) {
+      return '<div class="dd-wrap" data-picker="' + id + '" data-only="' + esc(items[0].v) + '">' +
+        '<button class="dd-trigger" type="button" id="' + id + '" disabled>' +
+          '<span>' + esc(items[0].t) + '</span>' + CARET + '</button></div>';
+    }
+    return '<div class="dd-wrap" data-picker="' + id + '">' +
+      '<button class="dd-trigger' + (chosen ? '' : ' ph') + '" type="button" id="' + id + '">' +
+        '<span>' + (chosen ? esc(chosen.t) : esc(placeholder)) + '</span>' + CARET + '</button>' +
+      '<div class="dd-panel align-left">' + items.map(function (o) {
+        return '<button class="dd-item' + (o.v === value ? ' active' : '') + '" type="button" ' +
+          'data-val="' + esc(o.v) + '">' + CHECK + '<span>' + esc(o.t) +
+          (o.sub ? '<span class="sub">' + esc(o.sub) + '</span>' : '') + '</span></button>';
+      }).join('') + '</div></div>';
+  }
+  /* One handler for every picker: it reports the chosen value and lets
+     the screen that drew it decide what to do. */
+  function onPick(id, fn) {
+    var wrap = document.querySelector('[data-picker="' + id + '"]');
+    if (!wrap) return;
+    if (wrap.hasAttribute('data-only')) { fn(wrap.getAttribute('data-only'), true); return; }
+    var trigger = wrap.querySelector('.dd-trigger'), panel = wrap.querySelector('.dd-panel');
+    trigger.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var was = panel.classList.contains('open');
+      Shell.closeAllDropdowns();
+      if (was) return;
+      /* Below if it fits, above if it does not — never half a list. */
+      panel.classList.remove('up');
+      panel.classList.add('open');
+      trigger.classList.add('open');
+      /* What clips the panel is the dialog, not the window — so the
+         room is measured against the dialog. */
+      var box = trigger.closest('.wf-modal, .modal') || document.body;
+      var r = trigger.getBoundingClientRect(), br = box.getBoundingClientRect();
+      var floor = Math.min(br.bottom, window.innerHeight);
+      if (r.bottom + panel.offsetHeight + 12 > floor) panel.classList.add('up');
+    });
+    panel.addEventListener('click', function (e) {
+      var it = e.target.closest('.dd-item');
+      if (!it) return;
+      e.stopPropagation();
+      Shell.closeAllDropdowns();
+      fn(it.getAttribute('data-val'));
+    });
+  }
+
+  /* The flow, read as a flow: what is done, the step you are on, and
+     where it goes after you. The step you are on never moves — handing
+     the document onward does not make you the next person. */
+  /* The workflow has one representative per fact and no duplicates:
+     what is done is the PDF, where it stands is the status, where it
+     goes is said only when you hand it on. What a stepper is actually
+     for is the task in front of you — and that task has two steps. */
+  /* Wherever an assignee is still unanswered, the field opens itself:
+     focus and the list already down, so there is no extra click. */
+  function autoAssign(id) {
+    setTimeout(function () {
+      var wrap = document.querySelector('[data-picker="' + id + '"]');
+      if (!wrap) return;
+      var t = wrap.querySelector('.dd-trigger');
+      if (!t || t.disabled) return;
+      t.focus();
+      if (t.classList.contains('ph')) t.click();
+    }, 0);
+  }
+
+  function taskSteps(active) {
+    var names = ['Fill in the form', 'Assign for review'];
+    return '<div class="stepper task">' + names.map(function (t, i) {
+      var n = i + 1;
+      var cls = n < active ? 'done' : (n === active ? 'now' : 'todo');
+      return (i ? '<span class="link' + (n <= active ? ' done' : '') + '"></span>' : '') +
+        '<div class="st ' + cls + '"><span class="dot">' + (n < active
+          ? '<svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2.4 6.8l2.8 2.8L10.6 3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+          : n) + '</span>' +
+        '<span class="lab"><span class="nm">' + t + '</span></span></div>';
+    }).join('') + '</div>';
+  }
+
+  /* Where the document stands in its flow, in one line rather than a bar. */
+  function stepOf(flow, step) {
+    var n = flow.indexOf(step) + 1;
+    return n > 0 ? 'Step ' + n + ' of ' + flow.length : '';
+  }
+
+  /* One head for both screens, so nothing shifts when you move between
+     them; the actions sit at the bottom, after what they act on. */
+  function formHead(row, backAct) {
+    return '<div class="wf-form-head">' +
+      '<button class="back" type="button" data-wf="' + backAct + '">' + I.arrow + 'Back to list</button>' +
+      '<div class="ttl">' + esc(row.form) + '</div>' +
+    '</div>';
+  }
+  function footBar(html) { return '<div class="wf-foot">' + html + '</div>'; }
+
+  function wfShell(row, right) {
+    el('wf-body').innerHTML =
+      '<div class="wf">' +
+        '<div class="wf-list">' +
+          '<div class="h">All Pending Workflows' +
+            '<button type="button" aria-label="Collapse list">' + I.collapse + '</button></div>' +
+          ROWS.slice(0, 4).map(function (r) {
+            return '<div class="wf-item' + (r.id === row.id ? ' on' : '') + '" data-pick="' + r.id + '">' +
+              esc(r.doc) + '</div>';
+          }).join('') +
+        '</div>' +
+        '<div class="wf-right">' + right + '</div>' +
+      '</div>';
+  }
+
+  function wfScreen(row) {
+    var flow = flowOf(row), now = current(flow), ds = doneSteps(flow);
+    var asg = assigneeOf(row), mine = asg === ME;
+    var reject = now && ds.length
+      ? '<button class="btn-blue" type="button" data-wf="reject">Reject</button>' : '';
+    var act = !now ? ''
+      : now.approve
+        ? '<button class="btn-primary" type="button" data-wf="approve">Approve</button>'
+        : '<button class="btn-primary" type="button" data-wf="form">' +
+          'Complete Form' + '</button>';
+
+    wfShell(row,
+      '<div class="wf-top"><span class="t">' + esc(row.doc) + '</span>' +
+        '<span class="pill' + (now && now.approve ? ' ok' : '') + '">' + esc(now ? now.name : 'Completed') + '</span>' +
+        (now ? '<span class="step-of">' + stepOf(flow, now) + '</span>' : '') +
+        '<span class="sp">' + reject + act + '</span></div>' +
+      '<div class="wf-body-split wf-body" style="flex:1; display:flex; min-height:0">' +
+        '<div class="details">' +
+          (row.back ? bannerHtml(row) : '') +
+          '<div class="details-card"><div class="h">Details</div>' +
+            drow('Worker', esc(row.worker)) +
+            drow('Assigned to', (asg ? esc(shortName(asg)) : '<span class="cell-empty">&ndash;</span>') +
+                 (mine ? '<span class="you">You</span>' : '') +
+                 (now ? '<button class="kebab pencil" type="button" data-wf="assignee" aria-label="Edit assignee">' + I.pencil + '</button>' : '')) +
+            drow('Form', esc(row.form)) +
+            drow('Last Modified By', ds.length ? esc(ds[ds.length - 1].by) : '<span class="cell-empty">&ndash;</span>') +
+            drow('Last Modified Date', ds.length ? esc(ds[ds.length - 1].at) : '<span class="cell-empty">&ndash;</span>') +
+          '</div></div>' +
+        (ds.length
+          ? '<div class="attach">' + sheetHtml(row, flow) + '</div>'
+          : '<div class="attach empty"><span class="ring">' + I.tick + '</span>' +
+            '<span class="msg">The document is generated from the form. It appears as soon as the first step is completed.</span></div>') +
+      '</div>');
+  }
+
+  function drow(k, v) {
+    return '<div class="drow"><span class="k">' + esc(k) + '</span><span class="v">' + v + '</span></div>';
+  }
+
+  /* The form opens inside the popup, the list still in view. */
+  /* The first field is required, so Next waits for it. Shows the devs
+     exactly where the gate is. */
+  function armRequired(answers, wasBack, original) {
+    var inputs = [].slice.call(document.querySelectorAll('.formio [data-q]'));
+    if (!inputs.length) return;
+    function ok() {
+      var filled = inputs[0].value.trim() !== '';
+      if (!wasBack) return filled;
+      /* It came back for a reason, so it cannot go on untouched. */
+      var changed = inputs.some(function (inp, i) { return inp.value !== (original[i] || ''); });
+      return filled && changed;
+    }
+    function sync() {
+      var btn = document.querySelector('[data-wf="next"], [data-frm="next"]');
+      if (btn) btn.disabled = !ok();
+    }
+    inputs.forEach(function (inp) { inp.addEventListener('input', sync); });
+    sync();
+    inputs[0].focus();
+  }
+
+  function formScreen(row) {
+    var step = current(flowOf(row));
+    wfShell(row,
+      formHead(row, 'back') +
+      '<div class="wf-form-body">' +
+        taskSteps(1) +
+        (row.back ? bannerHtml(row) : '') +
+        '<div class="formio"><span class="tag">' + esc(step.name) + '</span>' +
+          POP.answers.map(function (q, i) {
+            return '<div class="f"><label class="l" for="fq' + i + '">' + esc(q[0]) +
+              (i === 0 ? '<span class="req">*</span>' : '') + '</label>' +
+              '<input class="t" id="fq' + i + '" data-q="' + i + '" value="' + esc(q[1]) + '" /></div>';
+          }).join('') +
+        '</div>' +
+      '</div>' +
+      footBar(
+        '<button class="btn-blue" type="button" data-wf="back">Cancel</button>' +
+        '<button class="btn-primary" type="button" data-wf="next"' +
+          (!row.back && POP.answers[0] && POP.answers[0][1].trim() ? '' : ' disabled') + '>Next</button>'));
+    armRequired(POP.answers, !!row.back, POP.answers.map(function (q) { return q[1]; }));
+  }
+
+  var hand = { next: null, who: '' };
+
+  /* Filling the form and saying where it goes are two actions, but they
+     are one task — so the second replaces the form in the same popup
+     rather than stacking another window on top. No stepper here: this is
+     not a step in the workflow. */
+  function handScreen(row) {
+    var flow = flowOf(row), step = current(flow);
+    /* Forward is every step still open after this one; back is every
+       step already done. The flow suggests the first open one. */
+    var opts = handOptions(flow, step);
+    var next = hand.next || opts[0];
+    wfShell(row,
+      formHead(row, 'to-form') +
+      '<div class="wf-hand">' +
+        taskSteps(2) +
+        '<div class="hand-off">' +
+        '<p class="lead"><b>' + esc(row.form) + '</b> is filled in but not sent yet.' +
+          (next ? ' Choose who takes it from here.' : ' It is the last step, so this completes the document.') +
+        '</p>' +
+        (next
+          ? '<div class="f"><label class="l">Next step</label>' +
+              picker('ho-step', opts.map(function (o) {
+                return { v: o.name, t: o.name,
+                         sub: o.at ? 'already done ' + o.at + ' \u2014 sends it back a step'
+                                   : (o === opts[0] ? 'what the flow suggests' : null) };
+              }), next.name, 'Select a step\u2026') + '</div>' +
+            '<div class="f"><label class="l">Assign to<span class="req">*</span></label>' +
+              picker('ho-who', peopleFor(next, row).map(function (n) { return { v: n, t: n }; }),
+                     hand.who, 'Select assignee\u2026') +
+              '<span class="hint">They get an email with the assignment.</span></div>'
+          : '') +
+      '</div></div>' +
+      footBar(
+        '<button class="btn-blue" type="button" data-wf="to-form">Back</button>' +
+        '<button class="btn-primary" type="button" data-wf="send"' +
+          (hand.who || !next ? '' : ' disabled') + '>Submit form</button>'));
+
+    onPick('ho-step', function (v, only) {
+      var picked = flow.filter(function (o) { return o.name === v; })[0];
+      if (only) { hand.next = picked; return; }
+      hand.next = picked; hand.who = '';
+      handScreen(row);
+      autoAssign('ho-who');
+    });
+    onPick('ho-who', function (v, only) {
+      hand.who = v;
+      if (only) { var b = el('wf-body').querySelector('[data-wf="send"]'); if (b) b.disabled = false; return; }
+      handScreen(row);
+    });
+    autoAssign('ho-who');
+  }
+
+
+
+  function openWf(row) {
+    POP = { row: row, screen: 'wf', answers: null };
+    wfScreen(row);
+    el('wf-scrim').classList.add('open');
+  }
+  function closeWf() { el('wf-scrim').classList.remove('open'); }
+  function drawWf() {
+    if (POP.screen === 'form') return formScreen(POP.row);
+    if (POP.screen === 'hand') return handScreen(POP.row);
+    wfScreen(POP.row);
+  }
+
+  el('wf-scrim').addEventListener('click', function (e) {
+    if (e.target === el('wf-scrim') || e.target.closest('[data-wf-close]')) { closeWf(); return; }
+    var pick = e.target.closest('[data-pick]');
+    if (pick) { openWf(rowById(pick.getAttribute('data-pick'))); return; }
+    var b = e.target.closest('[data-wf]');
+    if (!b) return;
+    var what = b.getAttribute('data-wf'), row = POP.row;
+    if (what === 'back')     { POP.screen = 'wf'; POP.answers = null; drawWf(); return; }
+    if (what === 'to-form')  { POP.screen = 'form'; drawWf(); return; }
+    if (what === 'send')     { closeStep(row); return; }
+    if (what === 'next') {
+      [].forEach.call(el('wf-body').querySelectorAll('[data-q]'), function (inp) {
+        POP.answers[+inp.getAttribute('data-q')][1] = inp.value;
+      });
+      hand = { row: row, next: null, who: '', approving: false };
+      POP.screen = 'hand'; drawWf(); return;
+    }
+    if (what === 'reject')   { askReject(row); return; }
+    if (what === 'assignee') { askAssignee(row); return; }
+    if (what === 'form') {
+      POP.screen = 'form';
+      POP.answers = (current(flowOf(row)).fields || []).map(function (f) { return [f[0], f[1] || '']; });
+      drawWf(); return;
+    }
+    if (what === 'approve')  { askNext(row); return; }
+  });
+
+  /* ─── Reject ───────────────────────────────────────────────────── */
+  var rj = { row: null, step: null, who: '', note: '' };
+
+  function askReject(row) {
+    rj = { row: row, step: null, who: '', note: '' };
+    drawReject();
+    el('rj-modal').classList.add('open');
+    autoAssign('rj-who');
+  }
+
+  function drawReject() {
+    var row = rj.row, flow = flowOf(row), ds = doneSteps(flow);
+    var step = rj.step || ds[ds.length - 1];
+    var who = rj.who || defaultAssignee(step, row);
+    var locked = !!step.isWorker;
+    /* Sending back to a step reopens everything that came after it. */
+    var after = flow.slice(flow.indexOf(step) + 1).filter(function (o) { return o.at; });
+    el('rj-body').innerHTML =
+      '<p class="lead">Send <b>' + esc(row.doc) + '</b> back to a step that is already done.</p>' +
+      '<div class="f"><label class="l">Send back to<span class="req">*</span></label>' +
+        picker('rj-step', ds.map(function (o) {
+          return { v: o.name, t: o.name, sub: 'done ' + o.at + ' by ' + shortName(o.by) };
+        }), step.name, 'Select a step\u2026') +
+        '<span class="hint">' + (after.length
+          ? 'Also reopens: ' + after.map(function (o) { return o.name; }).join(', ') + '.'
+          : 'Nothing else is affected.') + '</span></div>' +
+      '<div class="f"><label class="l">Assign to<span class="req">*</span></label>' +
+        picker('rj-who', peopleFor(step, row).map(function (n) { return { v: n, t: n }; }),
+               who, 'Select assignee\u2026') +
+        '<span class="hint">They get an email with the assignment.</span></div>' +
+      '<div class="f"><label class="l" for="rj-note">Please, add your comment:<span class="req">*</span></label>' +
+        '<textarea id="rj-note" maxlength="120" placeholder="Type here why the document is sent back&hellip;">' +
+          esc(rj.note) + '</textarea>' +
+        '<div class="count"><span id="rj-n">' + rj.note.length + '</span>/120</div></div>';
+    el('rj-save').disabled = !rj.note.trim();
+
+    onPick('rj-step', function (v, only) {
+      if (only) { rj.step = flowOf(rj.row).filter(function (s) { return s.name === v; })[0]; return; }
+      rj.note = el('rj-note').value;
+      rj.step = flowOf(rj.row).filter(function (s) { return s.name === v; })[0];
+      rj.who = '';
+      drawReject();
+    });
+    onPick('rj-who', function (v, only) {
+      rj.who = v;
+      if (only) return;                       /* nothing to redraw for */
+      rj.note = el('rj-note').value;
+      drawReject();
+    });
+    el('rj-note').addEventListener('input', function () {
+      rj.note = this.value;
+      el('rj-n').textContent = this.value.length;
+      el('rj-save').disabled = !this.value.trim();
+    });
+  }
+
+  el('rj-save').addEventListener('click', function () {
+    var row = rj.row, snap = snapshot(row), flow = flowOf(row);
+    var step = rj.step || doneSteps(flow)[doneSteps(flow).length - 1];
+    var who = rj.who || defaultAssignee(step, row);
+    for (var i = flow.indexOf(step); i < flow.length; i++) delete flow[i].at;
+    step.by = who;
+    row.back = { by: ME, at: today(), step: step.name, text: rj.note.trim() };
+    row.wasBack = true;
+    row.modBy = ME; row.modOn = today();
+    el('rj-modal').classList.remove('open');
+    closeWf(); render();
+    toast('Sent back to ' + shortName(who) + '. They get an email with a link to this document.',
+          function () { restore(snap, row); });
+  });
+
+  /* ─── Closing a step, then handing it on ───────────────────────── */
+  /* Everything lands at once: the step closes, the form is sent, and the
+     next step gets its person. Nothing was sent before this click. */
+  function closeStep(row) {
+    var snap = snapshot(row), flow = flowOf(row), step = current(flow);
+    var approving = !!step.approve;
+
+    step.fields = approving
+      ? [['Outcome', 'Approved'], ['Approved by', ME]]
+      : (POP.answers || []).map(function (q) { return [q[0], q[1] || '—']; });
+    step.at = today();
+    step.by = step.isWorker ? row.worker : ME;
+    if (row.back) row.wasBack = true;
+    delete row.back;
+    row.modBy = ME; row.modOn = today();
+
+    var next = hand.next || firstOpenAfter(flow, step);
+    if (next) {
+      /* Going to a step that is already done reopens it and the rest. */
+      if (next.at) for (var k = flow.indexOf(next); k < flow.length; k++) delete flow[k].at;
+      next.by = hand.who || defaultAssignee(next, row);
+      row.assigned = next.by;
+    }
+
+    POP.screen = 'wf'; POP.answers = null;
+    closeWf(); render();
+    toast(next
+      ? (approving ? 'Approved. ' : 'Form submitted. ') + row.doc + ' is now with ' + shortName(next.by) + '.'
+      : (approving ? 'Approved. ' : 'Form submitted. ') + row.doc + ' is complete now.',
+      function () { restore(snap, row); });
+  }
+
+  /* ─── Where it goes next ──────────────────────────────────────────
+     A small dialog, not a screen inside the popup. Filling the form and
+     saying who takes it next are two different things; only the first is
+     a step in the workflow, so only the first belongs under the stepper. */
+  var hand = { row: null, next: null, who: '', approving: false };
+
+  function askNext(row) {
+    var flow = flowOf(row), step = current(flow);
+    hand = { row: row, next: firstOpenAfter(flow, step), who: '', approving: !!step.approve };
+    drawNext();
+    el('dlg-modal').classList.add('open');
+    autoAssign('dlg-who');
+  }
+
+  function drawNext() {
+    var row = hand.row, flow = flowOf(row), step = current(flow);
+    var next = hand.next;
+    el('dlg-title').textContent = hand.approving ? 'Approve' : 'Where it goes next';
+    el('dlg-body').innerHTML =
+      '<p class="lead">' + (hand.approving
+        ? 'You are about to approve <b>' + esc(step.name) + '</b>.'
+        : '<b>' + esc(row.form) + '</b> is filled in but not sent yet.') +
+        (next ? ' Choose who does the next step.' : ' This is the last step, so the document is finished.') +
+      '</p>' +
+      (next
+        ? '<div class="stepcard"><div class="row"><span class="tick">' + I.tickRing + '</span>' +
+            '<span class="col"><span class="lbl">Next Step:</span>' +
+            '<span class="nm">' + esc(next.name) + '</span></span></div>' +
+            picker('dlg-who', peopleFor(next, row).map(function (n) { return { v: n, t: n }; }),
+                   hand.who, 'Select assignee\u2026') +
+          '</div>'
+        : '');
+    el('dlg-foot').innerHTML =
+      '<button class="btn-outline" type="button" data-dlg="back">Back</button>' +
+      '<button class="btn-primary" type="button" data-dlg="send"' +
+        (hand.who || !next ? '' : ' disabled') + '>' +
+        (hand.approving ? 'Submit approval' : 'Submit form') + '</button>';
+    onPick('dlg-who', function (v, only) {
+      hand.who = v;
+      if (only) { el('dlg-foot').querySelector('[data-dlg="send"]').disabled = false; return; }
+      drawNext();
+    });
+
+  }
+
+  /* ─── Editing who has the current step ─────────────────────────── */
+  var dlg = { row: null, step: null, pick: '' };
+  function askAssignee(row) {
+    var step = current(flowOf(row));
+    dlg = { row: row, step: step, pick: '', open: true, snap: null, kind: 'edit' };
+    el('dlg-title').textContent = 'Edit Assignee';
+    el('dlg-body').innerHTML =
+      '<p class="lead">You can assign current step to someone:</p>' +
+      '<div class="stepcard"><div class="row"><span class="tick">' + I.tickRing + '</span>' +
+        '<span class="col"><span class="lbl">Current Step:</span><span class="nm">' + esc(step.name) + '</span></span></div>' +
+        '<select class="sel" id="dlg-who"><option value="">Select assignee&hellip;</option>' +
+          peopleFor(step, row).map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('') +
+        '</select></div>';
+    el('dlg-foot').innerHTML =
+      '<button class="btn-outline" type="button" data-close>Close</button>' +
+      '<button class="btn-primary" type="button" data-dlg="set" disabled>Assign</button>';
+    el('dlg-who').addEventListener('change', function (e) {
+      dlg.pick = e.target.value;
+      el('dlg-foot').querySelector('[data-dlg="set"]').disabled = !dlg.pick;
+    });
+    el('dlg-modal').classList.add('open');
+  }
+
+  el('dlg-modal').addEventListener('click', function (e) {
+    if (e.target === el('dlg-modal') || e.target.closest('[data-close]')) {
+      el('dlg-modal').classList.remove('open'); return;
+    }
+    var b = e.target.closest('[data-dlg]');
+    if (!b || b.disabled) return;
+    var what = b.getAttribute('data-dlg');
+    if (what === 'back') { el('dlg-modal').classList.remove('open'); return; }
+    if (what === 'send') {
+      el('dlg-modal').classList.remove('open');
+      closeStep(hand.row);
+      return;
+    }
+    if (what === 'set') {
+      dlg.step.by = dlg.pick;
+      dlg.row.assigned = dlg.pick;
+      el('dlg-modal').classList.remove('open');
+      drawWf(); render();
+      toast('Assigned to ' + shortName(dlg.pick) + '. They get an email with a link.');
+    }
+  });
+
+  /* ─── Page wiring ──────────────────────────────────────────────── */
+  var searchEl = el('search'), clearBtn = el('search-clear');
+  searchEl.addEventListener('input', function () {
+    state.query = searchEl.value;
+    clearBtn.classList.toggle('on', !!state.query);
+    render();
+  });
+  clearBtn.addEventListener('click', function () {
+    searchEl.value = ''; state.query = ''; clearBtn.classList.remove('on');
+    render(); searchEl.focus();
+  });
+
+  el('tabs').addEventListener('click', function (e) {
+    var t = e.target.closest('.tab');
+    if (!t) return;
+    [].forEach.call(el('tabs').children, function (x) { x.classList.toggle('active', x === t); });
+    [].forEach.call(document.querySelectorAll('.tab-panel'), function (p) {
+      p.classList.toggle('visible', p.id === 'panel-' + t.getAttribute('data-tab'));
+    });
+  });
+
+  document.addEventListener('click', function (e) {
+    var o = e.target.closest('[data-open]');
+    if (o) { openWf(rowById(o.getAttribute('data-open'))); return; }
+    var k = e.target.closest('[data-kebab]');
+    if (k) Shell.snackbar('Row actions — menu not designed yet.');
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (el('rj-modal').classList.contains('open')) { el('rj-modal').classList.remove('open'); return; }
+    if (el('dlg-modal').classList.contains('open')) { el('dlg-modal').classList.remove('open'); return; }
+    if (el('wf-scrim').classList.contains('open')) {
+      if (POP.screen === 'form') { POP.screen = 'wf'; drawWf(); } else closeWf();
+    }
+  });
+
+  el('rj-modal').addEventListener('click', function (e) {
+    if (e.target === el('rj-modal') || e.target.closest('[data-close]')) el('rj-modal').classList.remove('open');
+  });
+  el('upload').addEventListener('click', function () { Shell.snackbar('Upload — not designed yet.'); });
+
+  render();
+})();
+</script>
+</body>
+</html>

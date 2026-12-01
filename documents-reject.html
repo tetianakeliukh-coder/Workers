@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Documents — Reject — OPMS</title>
+<!--
+  Built on the system as it is today, not on our redesign: the chrome, the
+  table and the Workflows popup are traced from the 1 December recording
+  (frames in discovery/opms-current/). The only new things are Reject in
+  the Workflows popup, the two-step Complete form, and what a sent-back
+  row says on the Documents page.
+-->
+<style>
+  :root {
+    --blue:        #0140ff;   /* the top bar and every primary action */
+    --blue-700:    #0033cc;
+    --link:        #1251ff;
+    --ink:         #101828;
+    --ink-2:       #344054;
+    --grey:        #475467;
+    --grey-2:      #667085;
+    --line:        #e4e7ec;
+    --line-2:      #eaecf0;
+    --nav-active:  #edf2f6;
+    --red:         #d92d20;
+    --green:       #12b76a;
+    --amber:       #b54708;
+    --amber-bg:    #fdecd8;
+    --amber-line:  #f3d7b4;
+    --mark:        #ffe9a8;
+    --fs: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; font-family: var(--fs); font-size: 14px; color: var(--ink);
+    background: #fff; -webkit-font-smoothing: antialiased;
+  }
+  button { font-family: inherit; }
+
+  /* ─── Chrome ───────────────────────────────────────────────────── */
+  .topbar {
+    height: 36px; background: var(--blue); color: #fff;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 14px; position: sticky; top: 0; z-index: 50;
+  }
+  .brand { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 700; letter-spacing: -0.2px; }
+  .brand svg { opacity: 0.95; }
+  .who { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+  .who button { background: none; border: none; color: #fff; cursor: pointer; display: flex; padding: 2px; }
+
+  .shell { display: flex; min-height: calc(100vh - 36px); }
+  .nav { width: 190px; flex-shrink: 0; border-right: 1px solid var(--line); padding: 6px 0; }
+  .nav a {
+    display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px;
+    font-size: 14px; color: var(--grey); text-decoration: none; cursor: pointer;
+  }
+  .nav a svg { flex-shrink: 0; color: var(--grey-2); }
+  .nav a:hover { background: #f8fafc; }
+  .nav a.on { background: var(--nav-active); color: var(--ink); font-weight: 600; }
+  .nav a.on svg { color: var(--ink-2); }
+  .nav a .count {
+    margin-left: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+    background: #fee4e2; color: var(--red); font-size: 11px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .nav a .chev { margin-left: auto; color: var(--grey-2); }
+  .nav .sub a { height: 34px; padding-left: 30px; font-size: 13px; }
+
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .page { flex: 1; padding: 18px 26px 32px; }
+  .foot {
+    padding: 14px 0 18px; text-align: center; font-size: 11px; color: var(--grey-2);
+    line-height: 17px;
+  }
+  .foot a { color: var(--link); text-decoration: none; }
+
+  /* ─── Page head ────────────────────────────────────────────────── */
+  .page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.1px; }
+
+  .btn {
+    height: 32px; padding: 0 14px; border-radius: 5px; cursor: pointer;
+    font-size: 13px; font-weight: 500; display: inline-flex; align-items: center;
+    justify-content: center; gap: 6px; white-space: nowrap;
+  }
+  .btn-outline { background: #fff; border: 1px solid var(--line); color: var(--ink-2); }
+  .btn-outline:hover { border-color: #cfd4dc; background: #fafbfc; }
+  .btn-link { background: #fff; border: 1px solid var(--line); color: var(--link); }
+  .btn-link:hover { border-color: #aec0ff; background: #f5f8ff; }
+  .btn-primary { background: var(--blue); border: 1px solid var(--blue); color: #fff; }
+  .btn-primary:hover { background: var(--blue-700); }
+  .btn-danger { background: #fff; border: 1px solid #f0b1ab; color: var(--red); }
+  .btn-danger:hover { background: #fef3f2; border-color: #e3796e; }
+  .btn-danger-solid { background: var(--red); border: 1px solid var(--red); color: #fff; }
+  .btn-danger-solid:hover { background: #b42318; }
+  .btn:disabled { opacity: 0.55; cursor: default; }
+
+  /* The outlined field with its label notched into the top border — the
+     system's own input, kept as it is. */
+  .search { position: relative; margin: 14px 0 12px; }
+  .search input {
+    width: 100%; height: 40px; padding: 0 12px; border: 1px solid #cfd4dc; border-radius: 4px;
+    font-family: var(--fs); font-size: 14px; color: var(--ink); background: #fff;
+  }
+  .search input:focus { outline: none; border-color: var(--blue); }
+  .search label {
+    position: absolute; top: -7px; left: 9px; padding: 0 4px; background: #fff;
+    font-size: 11px; color: var(--grey-2);
+  }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 4px;
+    border: 1px solid var(--line); border-radius: 14px; background: #fff;
+    font-size: 12px; color: var(--ink-2); cursor: pointer;
+  }
+  .chip:hover { border-color: #cfd4dc; }
+  .chip .dot {
+    width: 18px; height: 18px; border-radius: 50%; color: #fff;
+    font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .chip .dot.red { background: var(--red); }
+  .chip .dot.green { background: var(--green); }
+  .chip.off { opacity: 0.45; }
+
+  .sect { margin-bottom: 26px; }
+  .sect-title {
+    display: flex; align-items: center; gap: 7px; margin-bottom: 10px;
+    font-size: 15px; font-weight: 700; color: var(--ink);
+  }
+  .sect-title .warn { color: var(--red); display: flex; }
+
+  .card { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #fff; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  thead th {
+    text-align: left; padding: 10px 16px; font-size: 13px; font-weight: 400;
+    color: var(--grey); border-bottom: 1px solid var(--line-2); white-space: nowrap;
+  }
+  tbody tr:not(:last-child) td { border-bottom: 1px solid var(--line-2); }
+  tbody td { padding: 14px 16px; font-size: 13px; color: var(--ink-2); vertical-align: middle; }
+  td.act { text-align: right; }
+  .doc { display: flex; align-items: center; gap: 8px; }
+  .doc .bang { color: var(--red); flex-shrink: 0; display: flex; }
+  mark { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 2px; }
+  .empty { padding: 26px 16px; text-align: center; font-size: 13px; color: var(--link); }
+
+  /* ─── A document that was sent back ────────────────────────────
+     The table has four columns and no room for another one, so the
+     reason rides under the document name, where the width is. */
+  tr.back-row td { background: #fffaf3; }
+  .back-note {
+    display: flex; align-items: baseline; gap: 6px; margin-top: 5px;
+    font-size: 12px; line-height: 17px; color: var(--grey);
+  }
+  .back-note b { color: var(--amber); font-weight: 600; white-space: nowrap; }
+  .back-note .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status-back { color: var(--amber); font-weight: 500; }
+
+  /* ─── Popups ───────────────────────────────────────────────────
+     Sizes taken from Figma (OPMS Drafts, page Workflow(docs)): the
+     Workflows popup is 1792x568 inset 64/40 in a 1920 frame, its list
+     column 320 with 52px rows, its buttons 28 tall. The small dialogs
+     are 600 wide, and Reject is our Leave Requests dialog with the two
+     fields a document needs added above the comment. */
+  .scrim {
+    display: none; position: fixed; inset: 0; z-index: 200;
+    background: rgba(16, 24, 40, 0.45); padding: 40px 64px;
+    align-items: flex-start; justify-content: center;
+  }
+  .scrim.open { display: flex; }
+  .scrim.mid { align-items: center; }
+  .modal {
+    background: #fff; border-radius: 12px; width: 100%;
+    display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 24px 64px rgba(16, 24, 40, 0.28);
+  }
+  .modal.wf-modal { max-width: 1792px; height: 568px; }
+  .modal.dlg { max-width: 600px; }
+  .modal.rj-modal { max-width: 520px; }
+
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 52px; padding: 16px 16px 0; flex-shrink: 0;
+  }
+  .modal-head .t { font-size: 20px; font-weight: 700; line-height: 24px; }
+  .dlg .modal-head, .rj-modal .modal-head { height: auto; padding: 18px 24px 0; }
+  .dlg .modal-head .t, .rj-modal .modal-head .t { font-size: 18px; }
+  .x { background: none; border: none; cursor: pointer; color: var(--grey); padding: 2px; display: flex; }
+  .x:hover { color: var(--ink); }
+
+  .wf-modal .divider { height: 1px; background: var(--line-2); margin-top: 16px; flex-shrink: 0; }
+
+  .wf { flex: 1; display: flex; min-height: 0; }
+  .wf-list { width: 320px; flex-shrink: 0; padding: 0 16px; }
+  .wf-list .h {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 52px; font-size: 14px; font-weight: 600;
+  }
+  .wf-list .h button {
+    width: 32px; height: 32px; border: none; background: none; cursor: pointer;
+    color: var(--link); display: flex; align-items: center; justify-content: center;
+  }
+  .wf-item {
+    display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 12px;
+    border-radius: 8px; font-size: 14px; color: var(--ink-2); cursor: pointer;
+  }
+  .wf-item::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #e88f1a; flex-shrink: 0; }
+  .wf-item.ghost { color: var(--grey-2); }
+  .wf-item.ghost::before { background: transparent; }
+  .wf-item.on { background: #eee; font-weight: 600; color: var(--ink); }
+
+  .wf-right { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 16px 16px; }
+  .wf-top { display: flex; align-items: center; gap: 10px; height: 52px; flex-shrink: 0; }
+  .wf-top .t { font-size: 16px; font-weight: 700; line-height: 24px; }
+  .wf-top .sp { margin-left: auto; display: flex; gap: 8px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px;
+    border-radius: 12px; background: #eceaf9; color: #7e69d8; font-size: 12px; white-space: nowrap;
+  }
+  .pill::before { content: '•'; }
+  .wf-modal .btn { height: 28px; border-radius: 6px; }
+
+  .wf-body { flex: 1; display: flex; min-height: 0; }
+  /* 552 at the Figma width; it gives way before the attachment pane
+     does when the window is smaller than 1920. */
+  .details { flex: 0 1 552px; min-width: 300px; }
+  .details-card { border: 1px solid #ddd; border-radius: 8px; padding: 14px 16px 16px; }
+  .details-card .h { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+  .drow { display: flex; gap: 10px; font-size: 14px; line-height: 30px; }
+  .drow .k { width: 190px; flex-shrink: 0; color: var(--grey-2); }
+  .drow .v { color: var(--ink); min-width: 0; display: flex; align-items: center; gap: 8px; }
+  .you {
+    display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 4px;
+    background: #5577ff; color: #fff; font-size: 11px; font-weight: 500;
+  }
+  .pencil { background: none; border: none; padding: 0; cursor: pointer; color: var(--link); display: flex; }
+  .history {
+    display: inline-flex; align-items: center; gap: 7px; margin-top: 10px;
+    background: none; border: none; padding: 0; cursor: pointer;
+    font-family: var(--fs); font-size: 14px; font-weight: 600; color: var(--link);
+  }
+  .history:hover { text-decoration: underline; }
+
+  .attach { flex: 1 1 auto; min-width: 240px; margin-left: 16px; padding-left: 16px; border-left: 1px solid var(--line-2); }
+  .attach-box {
+    height: 100%; border: 1px solid var(--line); border-radius: 8px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; text-align: center; padding: 20px; overflow: auto;
+  }
+  .attach-box .msg { font-size: 15px; line-height: 22px; color: var(--ink-2); max-width: 220px; }
+  .ring { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--green);
+          color: var(--green); display: flex; align-items: center; justify-content: center; }
+
+  /* The PDF, when the workflow has produced one. */
+  .sheet {
+    width: 100%; max-width: 430px; background: #fff; border: 1px solid var(--line);
+    padding: 20px 22px; margin: auto;
+  }
+  .sheet h4 { margin: 0 0 3px; font-size: 12px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; }
+  .sheet .sub { font-size: 10px; color: var(--grey-2); margin-bottom: 14px; }
+  .sheet .blk { border-top: 1px solid var(--line-2); padding-top: 10px; margin-top: 10px; }
+  .sheet .blk .bh { font-size: 10px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; color: var(--grey-2); margin-bottom: 6px; }
+  .sheet .r { display: flex; gap: 10px; font-size: 11px; line-height: 19px; text-align: left; }
+  .sheet .r .k { width: 130px; flex-shrink: 0; color: var(--grey-2); }
+
+  /* ─── The small dialogs ────────────────────────────────────────── */
+  .dlg-body { padding: 6px 24px 8px; }
+  .rj-modal .dlg-body { padding: 14px 24px 8px; }
+  .lead { font-size: 14px; line-height: 21px; color: var(--ink-2); margin: 0 0 14px; }
+  .lead b { font-weight: 600; }
+
+  /* The step a dialog is about, shown rather than described. */
+  .stepcard {
+    display: flex; flex-direction: column; gap: 10px; padding: 12px 16px;
+    background: #f5f5f5; border-radius: 8px;
+  }
+  .stepcard .row { display: flex; align-items: center; gap: 12px; }
+  .stepcard .col { display: flex; flex-direction: column; min-width: 0; }
+  .stepcard .tick { color: var(--green); display: flex; flex-shrink: 0; }
+  .stepcard .lbl { font-size: 12px; color: var(--grey-2); line-height: 16px; }
+  .stepcard .nm { font-size: 15px; font-weight: 600; line-height: 20px; }
+  .stepcard .add {
+    margin-left: auto; background: none; border: none; cursor: pointer; padding: 0;
+    font-family: var(--fs); font-size: 14px; font-weight: 600; color: var(--link);
+  }
+  .stepcard .add:hover { text-decoration: underline; }
+
+  .f { margin-bottom: 14px; }
+  .f label.l { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+  .f label.l .req { color: var(--red); }
+  .sel, .f textarea {
+    width: 100%; font-family: var(--fs); font-size: 14px; color: var(--ink);
+    border: 1px solid #cfd4dc; border-radius: 8px; background: #fff; padding: 0 12px; height: 40px;
+  }
+  .sel {
+    appearance: none; padding-right: 36px; cursor: pointer;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none'%3E%3Cpath d='M4 6.5l4 4 4-4' stroke='%23667085' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+  }
+  .sel:disabled { background-color: #f9fafb; color: var(--grey); cursor: default; }
+  .f textarea { height: auto; min-height: 96px; padding: 10px 12px; line-height: 20px; resize: vertical; }
+  .sel:focus, .f textarea:focus { outline: none; border-color: var(--blue); }
+  .f .hint { display: block; margin-top: 6px; font-size: 12px; line-height: 16px; color: var(--grey-2); }
+  .count { margin-top: 6px; text-align: right; font-size: 12px; color: var(--grey-2); }
+
+  .formio { border: 1px dashed #cfd4dc; border-radius: 8px; padding: 14px 16px 2px; background: #fcfcfd; }
+  .formio .tag {
+    font-size: 10px; letter-spacing: 0.4px; text-transform: uppercase; color: var(--grey-2);
+    display: block; margin-bottom: 12px;
+  }
+  .formio input.t {
+    width: 100%; font-family: var(--fs); font-size: 14px; color: var(--ink);
+    border: 1px solid #cfd4dc; border-radius: 8px; background: #fff; padding: 0 12px; height: 40px;
+  }
+  .formio input.t:focus { outline: none; border-color: var(--blue); }
+
+  .banner {
+    display: flex; gap: 9px; padding: 11px 24px; background: var(--amber-bg);
+    border-top: 1px solid var(--amber-line); border-bottom: 1px solid var(--amber-line);
+  }
+  .banner svg { flex-shrink: 0; margin-top: 2px; color: #d9820a; }
+  .banner .w { font-size: 12px; font-weight: 600; letter-spacing: 0.2px; color: var(--amber); }
+  .banner .t2 { font-size: 14px; line-height: 20px; color: var(--ink-2); margin-top: 1px; }
+
+  /* The steps behind View History — the one place the whole flow is
+     readable, instead of crowding Details with it. */
+  .steps { padding: 2px 0 4px; }
+  .step { position: relative; padding: 0 0 18px 28px; }
+  .step:last-child { padding-bottom: 0; }
+  .step:not(:last-child)::before {
+    content: ''; position: absolute; left: 8px; top: 20px; bottom: 2px; width: 1px; background: #d0d5dd;
+  }
+  .step .dot {
+    position: absolute; left: 0; top: 2px; width: 17px; height: 17px; border-radius: 50%;
+    border: 1.5px solid #d0d5dd; background: #fff; color: #fff;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .step.done .dot { background: var(--green); border-color: var(--green); }
+  .step.now .dot { border-color: var(--blue); border-width: 4px; }
+  .step .n { font-size: 14px; font-weight: 500; line-height: 20px; }
+  .step.todo .n { color: var(--grey-2); font-weight: 400; }
+  .step .s { font-size: 12px; line-height: 18px; color: var(--grey-2); }
+  .step.now .s { color: var(--blue); font-weight: 500; }
+  .step .back-mark { color: var(--amber); }
+
+  #modal-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .modal-foot {
+    display: flex; align-items: center; justify-content: flex-end; gap: 12px;
+    padding: 12px 24px 20px; flex-shrink: 0;
+  }
+  .modal-foot .note { margin-right: auto; font-size: 13px; color: var(--grey-2); }
+
+  /* ─── Which page you are looking at ────────────────────────────── */
+  .switch {
+    position: fixed; right: 16px; bottom: 16px; z-index: 300; display: flex; gap: 2px;
+    padding: 4px; border-radius: 8px; background: #fff; border: 1px solid var(--line);
+    box-shadow: 0 6px 18px rgba(16, 24, 40, 0.12);
+  }
+  .switch button {
+    border: none; background: none; cursor: pointer; padding: 6px 11px; border-radius: 5px;
+    font-size: 12px; color: var(--grey); white-space: nowrap;
+  }
+  .switch button.on { background: var(--nav-active); color: var(--ink); font-weight: 600; }
+
+  .snack {
+    position: fixed; left: 16px; bottom: 16px; z-index: 400; max-width: 460px;
+    padding: 11px 15px; border-radius: 7px; background: var(--ink); color: #fff;
+    font-size: 13px; line-height: 19px; opacity: 0; transform: translateY(6px);
+    transition: opacity .16s, transform .16s; pointer-events: none;
+  }
+  .snack.on { opacity: 1; transform: none; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="brand">
+    <svg width="17" height="14" viewBox="0 0 17 14" fill="none"><path d="M1 10c3-6 7-9 15-9-3 7-8 11-15 12z" fill="#fff"/></svg>
+    opms
+  </span>
+  <span class="who"><span id="account">Simon SME</span>
+    <button type="button" aria-label="Sign out"><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M6 2H3.5A1.5 1.5 0 0 0 2 3.5v9A1.5 1.5 0 0 0 3.5 14H6M10.5 11L14 8l-3.5-3M14 8H6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </span>
+</div>
+
+<div class="shell">
+  <nav class="nav" id="nav"></nav>
+  <div class="main">
+    <div class="page" id="page"></div>
+    <div class="foot">
+      2026 &copy; Online Personal Management Systems<br />
+      v. 3.33.797 &middot; <a href="#">Report an Issue</a> &middot; <a href="#">Privacy Policy</a>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal wf-modal" id="modal">
+    <div class="modal-head">
+      <span class="t" id="modal-title">Workflows</span>
+      <button class="x" type="button" data-close aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div id="modal-body"></div>
+    <div class="modal-foot" id="modal-foot" style="display:none"></div>
+  </div>
+</div>
+
+<div class="switch" id="switch">
+  <button type="button" data-view="manager" class="on">Manager</button>
+  <button type="button" data-view="worker">Worker</button>
+</div>
+
+<div class="snack" id="snack"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  function hl(s, q) {
+    if (!q) return esc(s);
+    var i = String(s).toLowerCase().indexOf(q.toLowerCase());
+    if (i === -1) return esc(s);
+    return esc(String(s).slice(0, i)) + '<mark>' + esc(String(s).substr(i, q.length)) + '</mark>' +
+           esc(String(s).slice(i + q.length));
+  }
+  var el = function (id) { return document.getElementById(id); };
+
+  var snackTimer = null;
+  function snack(msg) {
+    var n = el('snack');
+    n.textContent = msg; n.classList.add('on');
+    clearTimeout(snackTimer);
+    snackTimer = setTimeout(function () { n.classList.remove('on'); }, 4200);
+  }
+
+  var I = {
+    home:   '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2.5 6.8L8 2.5l5.5 4.3V13a.5.5 0 0 1-.5.5h-3v-4h-4v4H3a.5.5 0 0 1-.5-.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+    folder: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M1.8 4.2A1.2 1.2 0 0 1 3 3h2.6l1.2 1.5H13a1.2 1.2 0 0 1 1.2 1.2v6.1A1.2 1.2 0 0 1 13 13H3a1.2 1.2 0 0 1-1.2-1.2z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+    people: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="6" cy="5" r="2.2" stroke="currentColor" stroke-width="1.2"/><path d="M2 13c0-2.2 1.8-3.5 4-3.5S10 10.8 10 13" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M11 4.2a2 2 0 0 1 0 3.6M12.4 12.6c0-1.6-.6-2.7-1.6-3.3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+    docs:   '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M5.5 2h4L13 5.3V13a.5.5 0 0 1-.5.5h-7A.5.5 0 0 1 5 13V2.5a.5.5 0 0 1 .5-.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M3.2 4.2V13a1.3 1.3 0 0 0 1.3 1.3h6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+    inbox:  '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 9.2l1.6-5A1.2 1.2 0 0 1 4.8 3.4h6.4a1.2 1.2 0 0 1 1.2.8l1.6 5V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M2 9.2h3.2l.7 1.4h4.2l.7-1.4H14" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+    person: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="5.4" r="2.4" stroke="currentColor" stroke-width="1.2"/><path d="M3.4 13.2c0-2.4 2-3.9 4.6-3.9s4.6 1.5 4.6 3.9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+    flag:   '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2.4" y="3" width="11.2" height="8.6" rx="1.2" stroke="currentColor" stroke-width="1.2"/><path d="M8 5.6v2.6M8 9.8v.1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+    cal:    '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2.4" y="3.4" width="11.2" height="10.2" rx="1.2" stroke="currentColor" stroke-width="1.2"/><path d="M2.4 6.4h11.2M5.6 2.2v2.4M10.4 2.2v2.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+    clock:  '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.6" stroke="currentColor" stroke-width="1.2"/><path d="M8 5v3.2l2 1.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+    card:   '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2" y="4" width="12" height="8" rx="1.2" stroke="currentColor" stroke-width="1.2"/><path d="M2 6.8h12" stroke="currentColor" stroke-width="1.2"/></svg>',
+    chev:   '<svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M6.5 4l4 4-4 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    bang:   '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.4" fill="currentColor"/><path d="M8 4.6v4M8 10.8v.1" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    note:   '<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M14 7.8a5 5 0 0 1-7.2 4.5L3.4 13.4l1.1-3.1A5 5 0 1 1 14 7.8z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+    tick:   '<svg width="9" height="9" viewBox="0 0 9 9" fill="none"><path d="M1.4 4.6l2 2 4.2-4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    zoomIn: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.6" stroke="currentColor" stroke-width="1.3"/><path d="M10.4 10.4L14 14M5.2 7h3.6M7 5.2v3.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+    zoomOut:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.6" stroke="currentColor" stroke-width="1.3"/><path d="M10.4 10.4L14 14M5.2 7h3.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+    left:   '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M9.5 3.5l-4 4.5 4 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    right:  '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M6.5 3.5l4 4.5-4 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    down:   '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 2.6v7.2M5 7.2l3 3 3-3M3 13h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    collapse:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M13 3.5v9M9.5 8h-7M5 5l-3 3 3 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    pencil: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M11.1 2.4l2.5 2.5-8 8L3 13.6l.7-2.6z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+    out:    '<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M9.5 2.5H13.5V6.5M13.5 2.5L7.6 8.4M12 9.4v3a1.1 1.1 0 0 1-1.1 1.1H3.6a1.1 1.1 0 0 1-1.1-1.1V5.1A1.1 1.1 0 0 1 3.6 4h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    tickRing:'<svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="11" r="8.6" stroke="currentColor" stroke-width="1.6"/><path d="M7.4 11.2l2.6 2.6 4.6-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    tickBig:'<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M5.6 10.2l3 3 5.8-6.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  };
+
+  /* ─── Who the worker is, and who else can act ────────────────────
+     Names are written the way the system writes them. */
+  var WORKER = 'Still-tiisaar, Tiiu';
+  var WORKER_CAPS = 'STILL-TIISAAR, Tiiu';
+  var ME = { manager: 'Simon SME', worker: 'Tiiu Still-tiisaar' };
+  var GROUPS = {
+    'Worker':               [WORKER],
+    'Subject Matter Expert': ['Simon SME', 'Dana Oyelaran'],
+    'Assessor':             ['Mark Whitely', 'Simon SME'],
+    'Manager':              ['Stijn Prompers']
+  };
+
+  /* The flow Stijn drew on the call: worker, SME, assessor, manager.
+     A step with a date is done; the first without one is where the
+     document sits. Reject clears the chosen step and everything after
+     it — which is also exactly what leaves the PDF. */
+  function freshFlow() {
+    return [
+      { name: 'Enter personal info', group: 'Worker', worker: true,
+        by: WORKER, at: '28/Nov/2026',
+        fields: [['Full name', 'Tiiu Still-tiisaar'], ['Employee number', 'E-1088'], ['Machine', 'Telehandler']] },
+      { name: 'Fill in assessment', group: 'Subject Matter Expert',
+        by: 'Simon SME', at: '01/Dec/2026',
+        fields: [['Practical observed', 'Yes'], ['Load chart understood', 'Yes'], ['Hours on machine', '120']] },
+      { name: 'Assessor approval', group: 'Assessor',
+        form: [['Outcome', ''], ['Assessor comments', '']] },
+      { name: 'Final approval', group: 'Manager',
+        form: [['Approved', ''], ['Certificate number', '']] }
+    ];
+  }
+
+  /* ─── The rows, as the two pages hold them ───────────────────── */
+  var STATE = { view: 'manager', q: 'voc' };
+
+  var ROWS = [
+    { id: 'w1', doc: 'VOC Telehandler', expiry: '', status: 'Practical Assessment by SME',
+      action: 'Complete', sect: 'outstanding', workflow: true, form: 'VOC Telehandler Practical',
+      bothPages: true },
+    { id: 'w2', doc: 'Manual Handling VOC Theory', expiry: '', status: '',
+      action: 'Complete', sect: 'outstanding', workerOnly: true },
+    { id: 'w3', doc: 'Manual Handling VOC Practical', expiry: '29/May/2026', status: '',
+      action: '', sect: 'outstanding', workerOnly: true },
+    { id: 'e1', doc: 'Manual Handling VOC Practical', number: '', issued: '14/May/2026',
+      expiry: '29/May/2026', action: 'View', sect: 'expired', bothPages: true }
+  ];
+  var FLOWS = { w1: freshFlow() };
+
+  function rowById(id) { return ROWS.filter(function (r) { return r.id === id; })[0]; }
+  function flowOf(row) { return FLOWS[row.id]; }
+  function done(flow) { return flow.filter(function (s) { return s.at; }); }
+  function current(flow) {
+    for (var i = 0; i < flow.length; i++) if (!flow[i].at) return flow[i];
+    return null;
+  }
+  function firstOpenAfter(flow, step) {
+    for (var i = flow.indexOf(step) + 1; i < flow.length; i++) if (!flow[i].at) return flow[i];
+    return null;
+  }
+  function today() {
+    var M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    var d = new Date();
+    return ('0' + d.getDate()).slice(-2) + '/' + M[d.getMonth()] + '/' + d.getFullYear();
+  }
+
+  /* ─── Navigation, which differs per page ─────────────────────── */
+  var NAV = {
+    manager: [
+      { t: 'Home', i: I.home }, { t: 'File Hub', i: I.folder },
+      { t: 'Workers', i: I.people, on: true }, { t: 'Documents', i: I.docs },
+      { t: 'Inbox', i: I.inbox, count: 0 }, { t: 'My Profile', i: I.person, chev: true },
+      { t: 'Report an Issue', i: I.flag }
+    ],
+    worker: [
+      { t: 'Home', i: I.home }, { t: 'Job Board', i: I.folder },
+      { t: 'My Schedule', i: I.cal }, { t: 'Sign On/Off', i: I.clock },
+      { t: 'File Hub', i: I.folder }, { t: 'Inbox', i: I.inbox, count: 1 },
+      { t: 'My Profile', i: I.person, open: true, sub: [
+        'Personal Details', 'Availability', 'Next of Kin Details', 'Sizes & Measurements',
+        'Bank / Super / Tax', 'My Documents', 'Payslips', 'Change Password'
+      ], onSub: 'My Documents' },
+      { t: 'Timekeeping', i: I.clock, chev: true },
+      { t: 'Expense Claims', i: I.card, chev: true },
+      { t: 'Report an Issue', i: I.flag }
+    ]
+  };
+
+  function renderNav() {
+    el('nav').innerHTML = NAV[STATE.view].map(function (n) {
+      var row = '<a class="' + (n.on ? 'on' : '') + '">' + n.i + '<span>' + esc(n.t) + '</span>' +
+        (n.count != null ? '<span class="count">' + n.count + '</span>' : '') +
+        (n.chev || n.sub ? I.chev : '') + '</a>';
+      if (!n.sub) return row;
+      return row + '<div class="sub">' + n.sub.map(function (s) {
+        return '<a class="' + (s === n.onSub ? 'on' : '') + '">' + esc(s) + '</a>';
+      }).join('') + '</div>';
+    }).join('');
+    el('account').textContent = STATE.view === 'manager' ? 'Simon SME' : 'TIIU STILL-TIISAAR';
+  }
+
+  /* ─── The page ───────────────────────────────────────────────── */
+  function visibleRows(sect) {
+    return ROWS.filter(function (r) {
+      if (r.sect !== sect) return false;
+      if (r.workerOnly && STATE.view !== 'worker') return false;
+      if (!STATE.q) return true;
+      var hay = [r.doc, r.status, r.expiry, r.action, r.back && r.back.text, r.back && r.back.by];
+      return hay.some(function (v) { return v && String(v).toLowerCase().indexOf(STATE.q.toLowerCase()) !== -1; });
+    });
+  }
+
+  function actionBtn(r) {
+    if (!r.action) return '';
+    var cls = r.action === 'Make changes' ? 'btn btn-link' : 'btn btn-link';
+    return '<button class="' + cls + '" type="button" data-row="' + r.id + '">' + esc(r.action) + '</button>';
+  }
+
+  function docCell(r) {
+    var line = '<span class="doc">' + (r.sect === 'outstanding' || r.sect === 'expired'
+      ? '<span class="bang">' + I.bang + '</span>' : '') +
+      '<span>' + hl(r.doc, STATE.q) + '</span></span>';
+    if (!r.back) return line;
+    return line + '<span class="back-note">' + '<b>Sent back by ' + esc(r.back.by) + '</b>' +
+      '<span class="txt">' + esc(r.back.text) + '</span></span>';
+  }
+
+  function outstandingTable() {
+    var rows = visibleRows('outstanding');
+    if (!rows.length) return '';
+    return '<div class="card"><table>' +
+      '<colgroup><col style="width:44%"><col style="width:16%"><col style="width:22%"><col style="width:18%"></colgroup>' +
+      '<thead><tr><th>Document</th><th>Expiry Date</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+      rows.map(function (r) {
+        return '<tr class="' + (r.back ? 'back-row' : '') + '">' +
+          '<td>' + docCell(r) + '</td>' +
+          '<td>' + hl(r.expiry || '', STATE.q) + '</td>' +
+          '<td class="' + (r.back ? 'status-back' : '') + '">' + hl(r.status || '', STATE.q) + '</td>' +
+          '<td>' + actionBtn(r) + '</td>' +
+        '</tr>';
+      }).join('') +
+    '</tbody></table></div>';
+  }
+
+  function expiredTable() {
+    var rows = visibleRows('expired');
+    if (!rows.length) return '';
+    return '<div class="card"><table>' +
+      '<colgroup><col style="width:38%"><col style="width:18%"><col style="width:16%"><col style="width:16%"><col style="width:12%"></colgroup>' +
+      '<thead><tr><th>Document</th><th>Document Number</th><th>Issue Date</th><th>Expiry Date</th><th></th></tr></thead><tbody>' +
+      rows.map(function (r) {
+        return '<tr><td>' + docCell(r) + '</td><td>' + esc(r.number || '') + '</td>' +
+          '<td>' + hl(r.issued || '', STATE.q) + '</td><td>' + hl(r.expiry || '', STATE.q) + '</td>' +
+          '<td class="act">' + actionBtn(r) + '</td></tr>';
+      }).join('') +
+    '</tbody></table></div>';
+  }
+
+  function chipsHtml() {
+    var cs = STATE.view === 'worker'
+      ? [['Pending Review', 'red', 0], ['Course Bookings', 'blue', 0], ['Outstanding', 'red', 3], ['In Date', 'green', 0], ['Other Expired', 'red', 1]]
+      : [['Pending Review', 'red', 0], ['Outstanding', 'red', 1], ['In Date', 'green', 0], ['Other Expired', 'red', 1]];
+    return '<div class="chips">' + cs.map(function (c) {
+      return '<span class="chip"><span class="dot ' + (c[1] === 'green' ? 'green' : 'red') + '">' + c[2] + '</span>' + esc(c[0]) + '</span>';
+    }).join('') + '</div>';
+  }
+
+  function render() {
+    var worker = STATE.view === 'worker';
+    var out = outstandingTable(), exp = expiredTable();
+    var courses = worker
+      ? '<div class="sect"><div class="sect-title">Course Bookings</div>' +
+        '<div class="card"><div class="empty">No &lsquo;Course Bookings&rsquo; matching search term</div></div></div>'
+      : '';
+    el('page').innerHTML =
+      '<div class="page-head"><h1>' + (worker ? 'My Documents' : 'Documents - ' + esc(WORKER_CAPS)) + '</h1>' +
+        '<button class="btn btn-outline" type="button">' +
+          (worker ? 'Upload Document' : 'Complete Form or Course') + '</button></div>' +
+      '<div class="search"><label>Search</label>' +
+        '<input id="q" value="' + esc(STATE.q) + '" /></div>' +
+      chipsHtml() +
+      courses +
+      (out ? '<div class="sect"><div class="sect-title"><span class="warn">' + I.bang + '</span>Outstanding Requirements</div>' + out + '</div>' : '') +
+      (exp ? '<div class="sect"><div class="sect-title">Other Expired</div>' + exp + '</div>' : '');
+
+    el('q').addEventListener('input', function (e) { STATE.q = e.target.value; render(); });
+  }
+
+  /* ─── The popups ─────────────────────────────────────────────────
+     Workflows is the file's own popup, copied at its Figma size. The
+     small dialogs are the ones already drawn there — the thank-you with
+     its Add Assignee, and Edit Assignee — plus our Leave Requests
+     reject dialog with the two fields a document needs. */
+  var POP = { row: null, screen: 'wf', step: null, who: '', note: '',
+              answers: null, assignOpen: false, pick: '' };
+
+  function defaultAssignee(step, row) {
+    if (step.worker) return WORKER;
+    var g = GROUPS[step.group] || [];
+    if (row && row.back && g.indexOf(row.back.by) !== -1) return row.back.by;
+    return step.by || g[0] || '';
+  }
+  function iCanDo(step) {
+    return (GROUPS[step.group] || []).indexOf(ME[STATE.view]) !== -1;
+  }
+
+  function head(title, cls) {
+    el('modal').className = 'modal ' + cls;
+    el('modal-title').textContent = title;
+  }
+  function foot(html) {
+    el('modal-foot').style.display = html ? 'flex' : 'none';
+    el('modal-foot').innerHTML = html || '';
+  }
+
+  /* ─── Workflows ───────────────────────────────────────────────── */
+  function wfScreen(row) {
+    var flow = flowOf(row), now = current(flow), ds = pdfSteps(flow);
+    var assignee = now ? (now.by || defaultAssignee(now, row)) : '';
+    var mine = assignee === ME[STATE.view];
+    head('Workflows', 'wf-modal');
+    el('scrim').classList.remove('mid');
+    el('modal-body').innerHTML =
+      '<div class="divider"></div>' +
+      (row.back ? banner(row) : '') +
+      '<div class="wf">' +
+        '<div class="wf-list">' +
+          '<div class="h">All Pending Workflows' +
+            '<button type="button" aria-label="Collapse list">' + I.collapse + '</button></div>' +
+          '<div class="wf-item on">' + esc(row.doc) + '</div>' +
+          '<div class="wf-item">Manual Handling VOC Theory</div>' +
+          '<div class="wf-item ghost">Title</div>' +
+          '<div class="wf-item ghost">Title</div>' +
+        '</div>' +
+        '<div class="wf-right">' +
+          '<div class="wf-top"><span class="t">' + esc(row.doc) + '</span>' +
+            '<span class="pill">' + esc(now ? now.name : 'Completed') + '</span>' +
+            '<span class="sp">' +
+              (now && ds.length ? '<button class="btn btn-danger" type="button" data-act="reject">Reject</button>' : '') +
+              (now ? '<button class="btn btn-primary" type="button" data-act="form">' +
+                     (row.back ? 'Make changes' : 'Complete Form') + '</button>' : '') +
+            '</span></div>' +
+          '<div class="wf-body">' +
+            '<div class="details"><div class="details-card"><div class="h">Details</div>' +
+              drow('Worker', esc(WORKER)) +
+              drow('Assigned to', (assignee ? esc(assignee) : '&ndash;') +
+                   (mine ? '<span class="you">You</span>' : '') +
+                   (now ? '<button class="pencil" type="button" data-act="assignee" aria-label="Edit assignee">' + I.pencil + '</button>' : '')) +
+              drow('Form', esc(row.form || row.doc)) +
+              drow('Last Modified By', ds.length ? esc(ds[ds.length - 1].by) : '&ndash;') +
+              drow('Last Modified Date', ds.length ? esc(ds[ds.length - 1].at) : '&ndash;') +
+              '<button class="history" type="button" data-act="history">' + I.out + 'View History</button>' +
+            '</div></div>' +
+            '<div class="attach"><div class="attach-box">' +
+              (ds.length
+                ? sheetHtml(row, flow)
+                : '<span class="ring">' + I.tickBig + '</span>' +
+                  '<span class="msg">This workflow doesn&rsquo;t have an attachment</span>') +
+            '</div></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    foot('');
+  }
+
+  function drow(k, v) {
+    return '<div class="drow"><span class="k">' + esc(k) + '</span><span class="v">' + v + '</span></div>';
+  }
+
+  function banner(row) {
+    return '<div class="banner">' + I.note + '<div>' +
+      '<div class="w">Sent back by ' + esc(row.back.by) + ' on ' + esc(row.back.at) +
+        ' &mdash; to ' + esc(row.back.step) + '</div>' +
+      '<div class="t2">' + esc(row.back.text) + '</div></div></div>';
+  }
+
+  /* The PDF holds the completed steps and nothing else, so rejecting a
+     step takes it out of the document as well as out of the flow. */
+  function pdfSteps(flow) { return flow.filter(function (s) { return s.at; }); }
+
+  function sheetHtml(row, flow) {
+    return '<div class="sheet"><h4>Verification of Competency</h4>' +
+      '<div class="sub">' + esc(row.form || row.doc) + ' &middot; ' + esc(WORKER) + '</div>' +
+      pdfSteps(flow).map(function (s) {
+        return '<div class="blk"><div class="bh">' + esc(s.name) + '</div>' +
+          (s.fields || []).map(function (f) {
+            return '<div class="r"><span class="k">' + esc(f[0]) + '</span><span>' + esc(f[1]) + '</span></div>';
+          }).join('') + '</div>';
+      }).join('') + '</div>';
+  }
+
+  /* ─── View History ────────────────────────────────────────────── */
+  function historyScreen(row) {
+    var flow = flowOf(row), now = current(flow);
+    head('History', 'dlg');
+    el('scrim').classList.add('mid');
+    el('modal-body').innerHTML = '<div class="dlg-body">' +
+      '<p class="lead">' + esc(row.form || row.doc) + ' for <b>' + esc(WORKER) + '</b>.</p>' +
+      '<div class="steps">' + flow.map(function (s) {
+        var cls = s.at ? 'done' : (s === now ? 'now' : 'todo');
+        var sub = s.at ? esc(s.by) + ' &middot; ' + esc(s.at)
+                       : (s === now ? 'Waiting on ' + esc(s.group) : esc(s.group));
+        if (!s.at && row.back && row.back.step === s.name)
+          sub = '<span class="back-mark">Sent back ' + esc(row.back.at) + ' &middot; ' + esc(s.by || '') + '</span>';
+        return '<div class="step ' + cls + '"><span class="dot">' + (s.at ? I.tick : '') + '</span>' +
+          '<div class="n">' + esc(s.name) + '</div><div class="s">' + sub + '</div></div>';
+      }).join('') + '</div></div>';
+    foot('<button class="btn btn-link" type="button" data-act="wf">Close</button>');
+  }
+
+  /* ─── Reject: our Leave Requests dialog, two fields richer ────── */
+  function rejectScreen(row) {
+    var flow = flowOf(row), ds = pdfSteps(flow);
+    var step = POP.step || ds[ds.length - 1];
+    var who = POP.who || defaultAssignee(step, row);
+    var locked = !!step.worker;
+    head('Reject', 'rj-modal');
+    el('scrim').classList.add('mid');
+    el('modal-body').innerHTML = '<div class="dlg-body">' +
+      '<p class="lead">Send <b>' + esc(row.doc) + '</b> back to a step that is already done. ' +
+        'That step and the ones after it stop counting and leave the PDF until they are done again.</p>' +
+      '<div class="f"><label class="l" for="rj-step">Send back to<span class="req">*</span></label>' +
+        '<select class="sel" id="rj-step">' + ds.map(function (st) {
+          return '<option value="' + esc(st.name) + '"' + (st === step ? ' selected' : '') + '>' +
+            esc(st.name) + ' &mdash; ' + esc(st.by) + '</option>';
+        }).join('') + '</select></div>' +
+      '<div class="f"><label class="l" for="rj-who">Assign to<span class="req">*</span></label>' +
+        '<select class="sel" id="rj-who"' + (locked ? ' disabled' : '') + '>' +
+          (locked ? [WORKER] : (GROUPS[step.group] || [])).map(function (n) {
+            return '<option' + (n === who ? ' selected' : '') + '>' + esc(n) + '</option>';
+          }).join('') + '</select>' +
+        '<span class="hint">' + (locked
+          ? 'This step belongs to the worker, so it can only go back to ' + esc(WORKER) + '.'
+          : 'One person from ' + esc(step.group) + '. They get an email with a link to this document.') +
+        '</span></div>' +
+      '<div class="f"><label class="l" for="rj-note">Please, add your comment:<span class="req">*</span></label>' +
+        '<textarea id="rj-note" maxlength="120" placeholder="Type here why the document is sent back&hellip;">' +
+          esc(POP.note) + '</textarea>' +
+        '<div class="count"><span id="rj-n">' + POP.note.length + '</span>/120</div></div>' +
+    '</div>';
+    foot('<button class="btn btn-link" type="button" data-act="wf">Cancel</button>' +
+         '<button class="btn btn-primary" type="button" data-act="send"' +
+           (POP.note.trim() ? '' : ' disabled') + '>Save</button>');
+
+    el('rj-step').addEventListener('change', function (e) {
+      POP.note = el('rj-note').value;
+      POP.step = flowOf(row).filter(function (st) { return st.name === e.target.value; })[0];
+      POP.who = '';
+      rejectScreen(row);
+    });
+    el('rj-who').addEventListener('change', function (e) { POP.who = e.target.value; });
+    el('rj-note').addEventListener('input', function () {
+      POP.note = this.value;
+      el('rj-n').textContent = this.value.length;
+      el('modal-foot').querySelector('[data-act="send"]').disabled = !this.value.trim();
+    });
+    el('rj-note').focus();
+  }
+
+  function sendBack(row) {
+    var flow = flowOf(row);
+    var step = POP.step || pdfSteps(flow)[pdfSteps(flow).length - 1];
+    var who = POP.who || defaultAssignee(step, row);
+    var by = ME[STATE.view];
+    for (var i = flow.indexOf(step); i < flow.length; i++) delete flow[i].at;
+    step.by = who;
+    row.back = { by: by, at: today(), step: step.name, text: POP.note.trim() };
+    row.status = 'Sent back to ' + step.name;
+    row.action = 'Make changes';
+    close(); render();
+    snack('Sent back to ' + who + ' — they get an email with a link to this document.');
+  }
+
+  /* ─── The form, then the thank-you that assigns ───────────────── */
+  function questionsFor(step) {
+    return (step.form || step.fields || []).map(function (f) { return [f[0], f[1] || '']; });
+  }
+
+  function formScreen(row) {
+    var step = current(flowOf(row));
+    head(row.back ? 'Make changes' : 'Complete Form', 'dlg');
+    el('scrim').classList.add('mid');
+    el('modal-body').innerHTML =
+      (row.back ? banner(row) : '') +
+      '<div class="dlg-body" style="padding-top:12px"><div class="formio">' +
+        '<span class="tag">' + esc(step.name) + '</span>' +
+        POP.answers.map(function (q, i) {
+          return '<div class="f"><label class="l" for="fq' + i + '">' + esc(q[0]) + '</label>' +
+            '<input class="t" id="fq' + i + '" data-q="' + i + '" value="' + esc(q[1]) + '" /></div>';
+        }).join('') +
+      '</div></div>';
+    foot('<button class="btn btn-link" type="button" data-act="wf">Cancel</button>' +
+         '<button class="btn btn-primary" type="button" data-act="submit">Submit</button>');
+  }
+
+  function readAnswers() {
+    [].forEach.call(el('modal-body').querySelectorAll('[data-q]'), function (inp) {
+      POP.answers[+inp.getAttribute('data-q')][1] = inp.value;
+    });
+  }
+
+  /* Submitting closes the step. Who takes the next one is the second,
+     separate action — the dialog Stijn already has. */
+  function submitStep(row) {
+    readAnswers();
+    var flow = flowOf(row), step = current(flow);
+    step.fields = POP.answers.map(function (q) { return [q[0], q[1] || '—']; });
+    step.at = today();
+    step.by = step.worker ? WORKER : ME[STATE.view];
+    delete row.back;
+    var next = current(flow);
+    row.status = next ? next.name : 'Completed';
+    row.action = next ? 'Complete' : 'View';
+    POP.assignOpen = false; POP.pick = '';
+    POP.screen = 'thanks';
+    render();
+    draw();
+  }
+
+  function thanksScreen(row) {
+    var flow = flowOf(row), step = current(flow);
+    var formName = row.form || row.doc;
+    head('Thank you for completing the form!', 'dlg');
+    el('scrim').classList.add('mid');
+    if (!step) {
+      el('modal-body').innerHTML = '<div class="dlg-body">' +
+        '<p class="lead">You have completed form <b>&ldquo;' + esc(formName) + '&rdquo;</b> for ' +
+        esc(row.doc) + '. Every step is done, so the document is complete.</p></div>';
+      foot('<button class="btn btn-link" type="button" data-close>Close</button>');
+      return;
+    }
+    var canStart = iCanDo(step);
+    el('modal-body').innerHTML = '<div class="dlg-body">' +
+      '<p class="lead">You have completed form <b>&ldquo;' + esc(formName) + '&rdquo;</b> for ' + esc(row.doc) + '. ' +
+        (canStart ? 'You also can complete next step now:' : 'You can assign next step to someone:') + '</p>' +
+      '<div class="stepcard' + (POP.assignOpen ? ' open' : '') + '">' +
+        '<div class="row"><span class="tick">' + I.tickRing + '</span>' +
+          '<span class="col"><span class="lbl">Next Step:</span><span class="nm">' + esc(step.name) + '</span></span>' +
+          (!canStart && !POP.assignOpen
+            ? '<button class="add" type="button" data-act="add-assignee">Add Assignee</button>' : '') +
+        '</div>' +
+        (POP.assignOpen
+          ? '<select class="sel" id="th-who"><option value="">Select assignee&hellip;</option>' +
+              (step.worker ? [WORKER] : (GROUPS[step.group] || [])).map(function (n) {
+                return '<option' + (n === POP.pick ? ' selected' : '') + '>' + esc(n) + '</option>';
+              }).join('') + '</select>'
+          : '') +
+      '</div></div>';
+    foot(canStart
+      ? '<button class="btn btn-link" type="button" data-close>Not Now</button>' +
+        '<button class="btn btn-primary" type="button" data-act="start-next">Start ' + esc(step.name) + '</button>'
+      : '<button class="btn btn-link" type="button" data-close>Close</button>' +
+        (POP.assignOpen ? '<button class="btn btn-primary" type="button" data-act="assign"' +
+          (POP.pick ? '' : ' disabled') + '>Assign</button>' : ''));
+    var sel = el('th-who');
+    if (sel) sel.addEventListener('change', function (e) {
+      POP.pick = e.target.value;
+      el('modal-foot').querySelector('[data-act="assign"]').disabled = !POP.pick;
+    });
+  }
+
+  /* ─── Edit Assignee, exactly the dialog already drawn ─────────── */
+  function assigneeScreen(row) {
+    var step = current(flowOf(row));
+    head('Edit Assignee', 'dlg');
+    el('scrim').classList.add('mid');
+    el('modal-body').innerHTML = '<div class="dlg-body">' +
+      '<p class="lead">You can assign current step to someone:</p>' +
+      '<div class="stepcard open"><div class="row"><span class="tick">' + I.tickRing + '</span>' +
+        '<span class="col"><span class="lbl">Current Step:</span><span class="nm">' + esc(step.name) + '</span></span></div>' +
+        '<select class="sel" id="as-who"><option value="">Select assignee&hellip;</option>' +
+          (step.worker ? [WORKER] : (GROUPS[step.group] || [])).map(function (n) {
+            return '<option' + (n === POP.pick ? ' selected' : '') + '>' + esc(n) + '</option>';
+          }).join('') + '</select>' +
+      '</div></div>';
+    foot('<button class="btn btn-link" type="button" data-act="wf">Close</button>' +
+         '<button class="btn btn-primary" type="button" data-act="set-assignee"' +
+           (POP.pick ? '' : ' disabled') + '>Assign</button>');
+    el('as-who').addEventListener('change', function (e) {
+      POP.pick = e.target.value;
+      el('modal-foot').querySelector('[data-act="set-assignee"]').disabled = !POP.pick;
+    });
+  }
+
+  /* ─── Opening, drawing, closing ──────────────────────────────── */
+  function open(row, screen) {
+    POP = { row: row, screen: screen, step: null, who: '', note: '',
+            answers: null, assignOpen: false, pick: '' };
+    draw();
+    el('scrim').classList.add('open');
+  }
+  function close() { el('scrim').classList.remove('open'); }
+
+  function draw() {
+    var row = POP.row;
+    if (POP.screen === 'wf')       return wfScreen(row);
+    if (POP.screen === 'history')  return historyScreen(row);
+    if (POP.screen === 'reject')   return rejectScreen(row);
+    if (POP.screen === 'form')     return formScreen(row);
+    if (POP.screen === 'thanks')   return thanksScreen(row);
+    if (POP.screen === 'assignee') return assigneeScreen(row);
+  }
+
+  el('page').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-row]');
+    if (!b) return;
+    var row = rowById(b.getAttribute('data-row'));
+    if (!row) return;
+    if (!row.workflow) { snack(row.doc + ' — ' + row.action + ' is not part of this flow.'); return; }
+    open(row, 'wf');
+  });
+
+  el('scrim').addEventListener('click', function (e) {
+    if (e.target === el('scrim') || e.target.closest('[data-close]')) { close(); return; }
+    var a = e.target.closest('[data-act]');
+    if (!a || a.disabled) return;
+    var what = a.getAttribute('data-act'), row = POP.row;
+    if (what === 'wf')            { POP.screen = 'wf'; POP.pick = ''; draw(); return; }
+    if (what === 'history')       { POP.screen = 'history'; draw(); return; }
+    if (what === 'reject')        { POP.screen = 'reject'; POP.step = null; POP.who = ''; POP.note = ''; draw(); return; }
+    if (what === 'send')          { sendBack(row); return; }
+    if (what === 'form')          { POP.screen = 'form'; POP.answers = questionsFor(current(flowOf(row))); draw(); return; }
+    if (what === 'submit')        { submitStep(row); return; }
+    if (what === 'add-assignee')  { POP.assignOpen = true; draw(); return; }
+    if (what === 'assignee')      { POP.screen = 'assignee'; POP.pick = ''; draw(); return; }
+    if (what === 'assign') {
+      var st = current(flowOf(row));
+      st.by = POP.pick; row.status = st.name;
+      close(); render();
+      snack('Assigned to ' + POP.pick + ' — they get an email with a link.');
+      return;
+    }
+    if (what === 'set-assignee') {
+      var st2 = current(flowOf(row));
+      st2.by = POP.pick; row.status = st2.name;
+      POP.screen = 'wf'; POP.pick = ''; draw(); render();
+      snack('Assigned to ' + st2.by + '.');
+      return;
+    }
+    if (what === 'start-next') {
+      POP.screen = 'form'; POP.answers = questionsFor(current(flowOf(row))); draw();
+      return;
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !el('scrim').classList.contains('open')) return;
+    if (POP.screen === 'wf' || POP.screen === 'thanks') close();
+    else { POP.screen = 'wf'; draw(); }
+  });
+
+  el('switch').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-view]');
+    if (!b) return;
+    [].forEach.call(el('switch').children, function (x) { x.classList.toggle('on', x === b); });
+    STATE.view = b.getAttribute('data-view');
+    close();
+    renderNav();
+    render();
+  });
+
+  renderNav();
+  render();
+})();
+</script>
+</body>
+</html>

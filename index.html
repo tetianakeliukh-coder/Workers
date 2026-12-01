@@ -320,6 +320,17 @@
     font-size: 12px; font-weight: 600; overflow: hidden;
   }
   .col-name-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row-menu {
+    display: none; position: absolute; z-index: 300; min-width: 190px; padding: 4px 0;
+    background: var(--white); border: 1px solid var(--grey-350); border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(16, 24, 40, 0.14);
+  }
+  .row-menu.open { display: block; }
+  .row-menu button {
+    display: block; width: 100%; height: 36px; padding: 0 12px; border: none; background: none;
+    text-align: left; cursor: pointer; font-family: var(--fs-sans); font-size: 14px; color: var(--text-main);
+  }
+  .row-menu button:hover { background: var(--bg-blue-light); }
   thead th.col-name { padding-left: 62px; }
 
   .status-badge {
@@ -1216,54 +1227,28 @@
       </div>
       <nav>
         <ul class="nav-list">
-          <li>
-            <button class="nav-item gs-trigger" id="gs-trigger" aria-label="Open global search">
-              <svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 10.5l3 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-              <span class="nav-label">Search</span>
-            </button>
-          </li>
-          <li><a class="nav-item">
-            <svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1.5 7.6 8 2l6.5 5.6" stroke="#081115" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 6.7V14h3.6v-3.6h2.8V14H13V6.7" stroke="#081115" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span class="nav-label">Home</span>
-          </a></li>
-          <li><a class="nav-item">
-            <svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 2h6L13 5.5V14h-9.5V2z" stroke="#081115" stroke-width="1.3" stroke-linejoin="round"/><path d="M9.5 2v3.5H13" stroke="#081115" stroke-width="1.3" stroke-linejoin="round"/><path d="M5.5 8.5h5M5.5 11h5" stroke="#081115" stroke-width="1.3" stroke-linecap="round"/></svg>
-            <span class="nav-label">Documents</span>
-          </a></li>
-          <li><a class="nav-item active">
-            <svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5" stroke="#081115" stroke-width="1.3"/><path d="M2.5 14c0-3 2.5-5 5.5-5s5.5 2 5.5 5" stroke="#081115" stroke-width="1.3" stroke-linecap="round"/></svg>
-            <span class="nav-label">Workers</span>
-          </a></li>
-          <li><a class="nav-item r4">
-            <svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" stroke="#081115" stroke-width="1.3"/><path d="M2 7h12" stroke="#081115" stroke-width="1.3"/><path d="M6.5 3v10" stroke="#081115" stroke-width="1.3"/></svg>
-            <span class="nav-label">Manage Vacancies</span>
-          </a></li>
-          <li><a class="nav-item">
-            <svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="1.5" stroke="#081115" stroke-width="1.3"/><path d="M5 2v2M11 2v2" stroke="#081115" stroke-width="1.3" stroke-linecap="round"/><path d="M2 6h12" stroke="#081115" stroke-width="1.3"/><path d="M6 6v8M10 6v8" stroke="#081115" stroke-width="1.3"/><path d="M2 10h12" stroke="#081115" stroke-width="1.3"/></svg>
-            <span class="nav-label">Rostering</span>
-          </a></li>
-          <li><a class="nav-item r4">
-            <svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13 3.5 10 8h2L8.5 14 4 8.5H6L3 4" stroke="#081115" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span class="nav-label">Travel</span>
-          </a></li>
-          <li><a class="nav-item r4" href="timesheets.html">
-            <svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8.5" r="5.5" stroke="#081115" stroke-width="1.3"/><path d="M8 5.5v3.3l2.2 2" stroke="#081115" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span class="nav-label">Timesheets</span>
-          </a></li>
-          <li><a class="nav-item r4">
-            <svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.5" y="8.5" width="3" height="5.5" rx="0.6" stroke="#081115" stroke-width="1.2"/><rect x="6" y="6" width="3" height="8" rx="0.6" stroke="#081115" stroke-width="1.2"/><rect x="10.5" y="2.5" width="3" height="11.5" rx="0.6" stroke="#081115" stroke-width="1.2"/></svg>
-            <span class="nav-label">Reports</span>
-          </a></li>
+          <li><button class="nav-item gs-trigger" id="gs-trigger" aria-label="Open global search"><svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 10.5l3 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span class="nav-label">Search</span></button></li>
+          <li><span class="nav-item is-todo" title="Not designed yet"><svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1.5 7.6 8 2l6.5 5.6" stroke="#081115" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 6.7V14h3.6v-3.6h2.8V14H13V6.7" stroke="#081115" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="nav-label">Home</span></a></li>
+          <li><a class="nav-item" href="documents-module.html"><svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 2h6L13 5.5V14h-9.5V2z" stroke="#081115" stroke-width="1.3" stroke-linejoin="round"/><path d="M9.5 2v3.5H13" stroke="#081115" stroke-width="1.3" stroke-linejoin="round"/><path d="M5.5 8.5h5M5.5 11h5" stroke="#081115" stroke-width="1.3" stroke-linecap="round"/></svg><span class="nav-label">Documents</span></a></li>
+          <li><a class="nav-item active" href="index.html"><svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="5.5" r="2.5" stroke="#081115" stroke-width="1.3"/><path d="M2.5 14c0-3 2.5-5 5.5-5s5.5 2 5.5 5" stroke="#081115" stroke-width="1.3" stroke-linecap="round"/></svg><span class="nav-label">Workers</a></a></li>
+          <li><span class="nav-item r4 is-todo" title="Not designed yet"><svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" stroke="#081115" stroke-width="1.3"/><path d="M2 7h12" stroke="#081115" stroke-width="1.3"/><path d="M6.5 3v10" stroke="#081115" stroke-width="1.3"/></svg><span class="nav-label">Manage Vacancies</span></a></li>
+          <li><span class="nav-item r4 is-todo" title="Not designed yet"><svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="1.5" stroke="#081115" stroke-width="1.3"/><path d="M2 6.5h12M5.5 1.8v2.4M10.5 1.8v2.4" stroke="#081115" stroke-width="1.3" stroke-linecap="round"/></svg><span class="nav-label">Rostering</span></a></li>
+          <li><span class="nav-item r4 is-todo" title="Not designed yet"><svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 9.5 14 5l-2.5 6.5-3-1.5-1.5 3L6 10z" stroke="#081115" stroke-width="1.3" stroke-linejoin="round"/></svg><span class="nav-label">Travel</span></a></li>
+          <li><a class="nav-item r4" href="timesheets-flat-entry.html"><svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.6" stroke="#081115" stroke-width="1.3"/><path d="M8 5.5v3.3l2.2 2" stroke="#081115" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="nav-label">Supervisor Timesheets</span></a></li>
+          <li><a class="nav-item r4" href="my-timesheets.html"><svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.6" stroke="#081115" stroke-width="1.3"/><path d="M8 5.5v3.3l2.2 2" stroke="#081115" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="nav-label">My Timesheets</span></a></li>
+          <li><a class="nav-item r4" href="my-leave.html"><svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="1.5" stroke="#081115" stroke-width="1.3"/><path d="M2 6.5h12M5.5 1.8v2.4M10.5 1.8v2.4" stroke="#081115" stroke-width="1.3" stroke-linecap="round"/><path d="M6 10l1.4 1.4L10.5 8.3" stroke="#081115" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="nav-label">My Leave</span></a></li>
+          <li><a class="nav-item r4" href="leave-requests.html"><svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="1.5" stroke="#081115" stroke-width="1.3"/><path d="M2 6.5h12M5.5 1.8v2.4M10.5 1.8v2.4" stroke="#081115" stroke-width="1.3" stroke-linecap="round"/><path d="M6 10l1.4 1.4L10.5 8.3" stroke="#081115" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="nav-label">Leave Requests</span></a></li>
+          <li><span class="nav-item r4 is-todo" title="Not designed yet"><svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.5" y="8.5" width="3" height="5.5" rx="0.6" stroke="#081115" stroke-width="1.2"/><rect x="6" y="6" width="3" height="8" rx="0.6" stroke="#081115" stroke-width="1.2"/><rect x="10.5" y="2.5" width="3" height="11.5" rx="0.6" stroke="#081115" stroke-width="1.2"/></svg><span class="nav-label">Reports</span></a></li>
         </ul>
       </nav>
     </div>
     <div class="sidebar-footer">
       <ul class="footer-nav">
-        <li><a class="nav-item r4">
+        <li><span class="nav-item r4 is-todo" title="Not designed yet">
           <svg class="nav-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 5.5c0-.8.7-1.5 1.5-1.5H7l1.5 2H13c.8 0 1.5.7 1.5 1.5V13c0 .8-.7 1.5-1.5 1.5H3.5C2.7 14.5 2 13.8 2 13V5.5z" stroke="#081115" stroke-width="1.3"/></svg>
           <span class="nav-label">Org Documents</span>
         </a></li>
-        <li><a class="nav-item r4">
+        <li><span class="nav-item r4 is-todo" title="Not designed yet">
           <div class="notif-wrap">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2a4.5 4.5 0 0 1 4.5 4.5V9l1.5 2H2l1.5-2V6.5A4.5 4.5 0 0 1 8 2z" stroke="#081115" stroke-width="1.3" stroke-linejoin="round"/><path d="M6.5 11c0 .8.7 1.5 1.5 1.5s1.5-.7 1.5-1.5" stroke="#081115" stroke-width="1.3" stroke-linecap="round"/></svg>
             <div class="notif-dot"></div>
@@ -2960,6 +2945,39 @@
         p.classList.toggle('active', p.id === 'wp-panel-' + name);
       });
     });
+  });
+
+  /* The three dots carry what the row can do beyond View. Documents is
+     the first of them — that is the page the send-back flow lives on. */
+  var rowMenu = document.createElement('div');
+  rowMenu.className = 'row-menu';
+  rowMenu.innerHTML = '<button type="button" data-go="documents">View documents</button>' +
+    '<button type="button" data-go="profile">Open profile</button>' +
+    '<button type="button" data-go="archive">Archive worker</button>';
+  document.body.appendChild(rowMenu);
+
+  function closeRowMenu() { rowMenu.classList.remove('open'); }
+  document.addEventListener('click', closeRowMenu);
+
+  document.querySelectorAll('tr[data-i] .more-btn').forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var was = rowMenu.classList.contains('open') && rowMenu.dataset.row === btn.closest('tr').dataset.i;
+      closeRowMenu();
+      if (was) return;
+      var r = btn.getBoundingClientRect();
+      rowMenu.dataset.row = btn.closest('tr').dataset.i;
+      rowMenu.style.top = (r.bottom + window.scrollY + 4) + 'px';
+      rowMenu.style.left = (r.right + window.scrollX - 190) + 'px';
+      rowMenu.classList.add('open');
+    });
+  });
+
+  rowMenu.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-go]');
+    if (!b) return;
+    closeRowMenu();
+    if (b.getAttribute('data-go') === 'documents') location.href = 'worker-documents.html';
   });
 
   // View buttons on table rows

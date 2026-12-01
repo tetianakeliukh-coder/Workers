@@ -37,7 +37,8 @@
   var NAV = [
     { id: 'search',     label: 'Search',           icon: 'search',     action: 'global-search' },
     { id: 'home',       label: 'Home',             icon: 'home' },
-    { id: 'documents',  label: 'Documents',        icon: 'documents' },
+    { id: 'documents',  label: 'Documents',        icon: 'documents',
+      href: (/\/workers\/[^\/]*$/.test(location.pathname) || /vercel\.app$/.test(location.hostname)) ? 'documents-module.html' : 'documents-module.html' },
     /* The Workers screen is index.html inside workers/. From a page in the
        outer folder it is one level down; from a page inside workers/ (and on
        the Vercel site, whose root is workers/) it sits right beside it. */
@@ -82,6 +83,15 @@
      My Timesheets the current one — and no Structure switch. Set this to
      true to bring the switch and the Flat sidebar back as they were. The
      Flat screens (timesheets-flat.html, By day) still open by address. */
+  /* Put the stored collapsed state on the empty sidebar straight away, so
+     its width is right on the first paint and nothing shifts. */
+  (function () {
+    var host = document.getElementById('shell-sidebar');
+    if (!host) return;
+    try { if (localStorage.getItem('opms-sidebar-collapsed') === '1') host.classList.add('collapsed'); }
+    catch (e) {}
+  })();
+
   var STRUCTURE_SWITCH = false;
   function structure() {
     if (!STRUCTURE_SWITCH) return 'current';
