@@ -134,13 +134,16 @@
   /* Total and the row's actions are one frozen band at the right edge:
      an action you have to scroll sideways to find is not an action. */
   th.col-hrs, td.col-hrs {
-    position: sticky; right: 96px; z-index: 2; background: inherit; padding-right: 16px;
+    position: sticky; right: 80px; z-index: 2; background: inherit; padding-right: 16px;
   }
   /* An overlay scrollbar is drawn over the content whatever the gutter
      says, so the button keeps a lane of its own clear of the edge. */
+  /* Дії тримаються правого краю. По центру одинокий «плюс» на рядку
+     групи ставав між двома іконками сусіднього рядка замість того, щоб
+     стояти під кошиком, і колонка читалась як зигзаг. */
   th.col-act, td.col-act {
     position: sticky; right: 0; z-index: 2; background: inherit;
-    padding: 0 20px 0 0; text-align: center; overflow: visible;
+    padding: 0 20px 0 0; text-align: right; overflow: visible;
   }
   #grid thead th.col-act { z-index: 4; }
   #grid thead th.col-hrs { z-index: 4; }
@@ -167,7 +170,7 @@
     position: sticky; left: 0; z-index: 2; background: inherit;
     padding: 0 0 0 16px; overflow: visible; text-overflow: clip;
   }
-  #grid thead th.col-pick { z-index: 5; }
+  #grid thead th.col-pick { z-index: 5; background: var(--white); }
   /* An approved day is read, not worked on. The tick replaces the box so
      the row cannot be picked again, and the green is the same one the
      status chips use. */
@@ -207,6 +210,12 @@
      takes the tint, and a bar down the left edge groups the rows of one
      day together where the table has them next to each other. */
   #grid tbody tr.picked { background: var(--bg-blue-light); }
+  /* Вибрані рядки не зливаються: роздільник лишається видимим на синьому. */
+  #grid tbody tr.picked > td { border-bottom-color: #d3dcf2; }
+  /* У review на екрані вибране майже все — синя заливка тоді нічого не
+     розрізняє і тільки склеює рядки. Лишається галочка і смужка зліва. */
+  body.locked #grid tbody tr.picked, body.locked #grid tbody tr.picked:hover { background: var(--white); }
+  body.locked #grid tbody tr.picked > td { border-bottom-color: var(--grey-200); }
   #grid tbody tr.picked:hover { background: var(--bg-blue-dark); }
   #grid tbody tr.picked > td.col-pick::before {
     content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
@@ -217,50 +226,147 @@
   /* ─── Iteration 3 ─────────────────────────────────────────────────
      Other supervisors' hours, the review that happens in the table, and
      the dots that say what changed. */
+  /* ─── Toggle ───────────────────────────────────────────────────────
+     A switch, not a checkbox: it turns a view on and off, and the table
+     is already full of boxes to tick. Our UI Kit has a `toggle`
+     component set but it lives in a library file this prototype cannot
+     render, so the geometry follows Material 3, which is what the rest
+     of this screen already follows: 52x32 track, 2px outline, handle
+     16 when off and 24 when on, growing as it crosses.
+     https://m3.material.io/components/switch/specs */
   .all-hours {
-    display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px;
-    border: 1px solid var(--grey-350); border-radius: 8px; background: var(--white);
+    display: inline-flex; align-items: center; gap: 10px; height: 36px;
     font-size: 14px; color: var(--text-main); cursor: pointer; white-space: nowrap;
+    user-select: none;
   }
-  .all-hours input { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
-  .all-hours.locked { opacity: 0.65; cursor: default; }
-  .all-hours.locked input { cursor: default; }
+  .all-hours input { position: absolute; opacity: 0; pointer-events: none; }
+  .all-hours .sw {
+    position: relative; flex: 0 0 auto; box-sizing: border-box;
+    /* Заввишки як чекбокс поряд, не як окремий великий орган керування. */
+    width: 30px; height: 18px; border-radius: 9px;
+    /* Обводка — як у кнопок поряд (1px, grey-350), без заливки. */
+    background: var(--white); border: 1px solid var(--grey-350);
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+  /* Off: a small handle, well inside the track, so the switch reads as
+     empty rather than as a filled thing sitting on the left. */
+  .all-hours .sw::after {
+    content: ''; position: absolute; top: 50%; left: 5px;
+    width: 8px; height: 8px; margin-top: -4px; border-radius: 50%;
+    background: var(--grey-400);
+    transition: width 0.12s ease, height 0.12s ease, margin 0.12s ease,
+                left 0.12s ease, background 0.12s ease;
+  }
+  .all-hours input:checked + .sw { background: var(--white); border-color: var(--primary); }
+  .all-hours input:checked + .sw::after { left: 16px; background: var(--primary); }
+  .all-hours:hover .sw { border-color: var(--grey-600); }
+  .all-hours:hover input:checked + .sw { border-color: var(--primary); }
+  .all-hours input:focus-visible + .sw { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .all-hours.locked { opacity: 0.6; cursor: default; }
 
-  /* A row booked under another supervisor: there for context, never
-     approvable here. */
-  tbody tr.foreign td { background: #fbfbfd; color: var(--grey-700); }
-  tbody tr.foreign td.col-lead { background: #fbfbfd; }
-  .foreign-mark {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 16px; height: 16px; margin-right: 6px; border-radius: 4px;
-    background: var(--grey-200); color: var(--grey-700); font-size: 10px; font-weight: 600;
-    cursor: default; vertical-align: -3px;
+  /* Рядок з іншого воркспейсу: контекст, апрувити не можна.
+     Сірої заливки тут бути не може — сірий зайнятий під approved, і
+     чужий рядок читався б як уже підтверджений. Замість неї кольорова
+     вертикальна палка перед колонкою task (Наталія, 15 грудня). */
+  :root { --ws-other: #9099A8; --alw: #6B7280; }
+  tbody tr.foreign td[data-k="task"] { position: relative; padding-left: 18px; }
+  tbody tr.foreign td[data-k="task"]::before {
+    content: ''; position: absolute; left: 6px; top: 6px; bottom: 6px;
+    width: 3px; border-radius: 2px; background: var(--ws-other);
   }
+
 
   /* What the popup used to say, said under the row it belongs to. */
   tbody tr.rv-row td { background: #f7f9ff; padding: 0; }
   .rv-open { padding: 12px 16px 14px 46px; display: flex; flex-wrap: wrap; gap: 10px 28px; }
-  .rv-open .rv-f { font-size: 13px; line-height: 18px; color: var(--grey-700); }
-  .rv-open .rv-f b { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.3px;
-                     text-transform: uppercase; color: var(--grey-600); }
-  .rv-open .rv-f span { color: var(--text-main); }
+  /* Підпис і значення — як .modal-meta у shell.css: звичайний регістр,
+     підпис grey-500, значення основним кольором. */
+  .rv-open .rv-f { display: inline-flex; gap: 6px; font-size: 13px; line-height: 18px; }
+  .rv-open .rv-f b { font-weight: 400; color: var(--grey-500); }
+  .rv-open .rv-f span { color: var(--text-87, var(--text-main)); }
   .rv-flag {
     display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 6px;
     background: rgba(166, 13, 31, 0.1); color: #A60D1F; font-size: 12px; font-weight: 500;
   }
-  body.reviewing tbody tr:not(.picked):not(.rv-row):not(.g-row) td { opacity: 0.45; }
+  /* Approve-мод — це bulk action, а не окремий екран. Вигляд таблиці
+     той самий; зникає те, чого ти не вибрав. Лишаються вибрані рядки
+     плюс чужі години, бо саме з ними й треба порівняти (Наталія,
+     15 грудня). Раніше зайве лише блідло — і екран не розвантажувався. */
+  tbody tr.rv-hide { display: none; }
+  .rv-info {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--grey-350);
+    background: var(--white); color: var(--grey-700); cursor: pointer; padding: 0;
+  }
+  .rv-info:hover { border-color: var(--border-hover); background: var(--bg-blue-light); }
+  .rv-info.on { border-color: var(--primary); color: var(--primary); background: var(--bg-blue-light); }
 
-  /* Half a day settled on Entries, half not. */
-  td.col-day.part-appr { position: relative; }
-  td.col-day.part-appr::before {
-    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
-    background: linear-gradient(to bottom, #289E1A 0 50%, var(--grey-350) 50% 100%);
+  /* ─── Матрьошка allowance, на Period і на Entries ────────────────── */
+  /* Перемикач — той самий g-btn, що в заголовків груп: каретка, яка
+     повертається, і назва поруч. Таска у два рядки, тож каретка стоїть
+     на рівні першого. */
+  /* Шеврон висить у лівому відступі комірки і стоїть по центру обох
+     рядків таски — назва таски тоді на тій самій лінії, що й у сусідів. */
+  /* Шеврон — на рівні назви таски (перший рядок), з повітрям між ним і
+     назвою; не висить у відступі і не стоїть по центру двох рядків. */
+  .g-btn.alw-btn { font: inherit; width: auto; max-width: 100%; align-items: flex-start; gap: 6px; min-width: 0; }
+  .g-btn.alw-btn .g-caret { margin-top: 1px; }
+  .alw-btn-in { min-width: 0; overflow: hidden; }
+  /* Діти стоять під назвою головної, а не під кареткою: так читається,
+     що вони — її частини. Відступ = каретка + проміжок (16 + 8). */
+  /* #grid — бо інакше перебиває загальне «#grid td { padding… }». */
+  #grid tr.alw-child td.col-lead.last, #grid tr.alw-child td.alw-kid-task { padding-left: 40px; }
+  /* Тихо, як на вайрфреймі C: це атрибут рядка, а не назва таски. */
+  .alw-lbl {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 12px; line-height: 16px; color: var(--grey-600);
   }
-  .part-note {
-    position: absolute; right: 4px; bottom: 2px; padding: 0 5px; border-radius: 4px;
-    background: var(--grey-200); color: var(--grey-700);
-    font-size: 10px; line-height: 14px; font-weight: 600; cursor: help;
+  .alw-ico { display: inline-flex; flex-shrink: 0; color: var(--alw); }
+  .alw-val { display: inline-flex; align-items: center; gap: 4px; color: var(--grey-700); }
+  /* Та сама внутрішня коробка, що в комірки годин, — щоб цифри двох
+     ліній матрьошки стояли одна під одною. */
+  td.alw-day .alw-box { display: flex; align-items: center; height: 30px; margin: 0 4px; padding: 0 8px; }
+  .g-top { display: flex; align-items: center; min-width: 0; }
+  .g-top .g-name { min-width: 0; }
+  /* Колір уваги береться з дизайн-системи (--status-yellow-*), той
+     самий, яким у таблиці вже підписані статуси. Свій жовтий і дві
+     обводки робили з рядка наліпку, приклеєну поверх таблиці. */
+  #grid tbody tr.sum-row, #grid tbody tr.sum-row:hover {
+    background: var(--status-yellow-bg, #f8f1e9); height: auto;
   }
+  #grid tbody tr.sum-row > td {
+    position: static; padding: 0 16px;
+    border-bottom: 1px solid var(--grey-200); box-shadow: none;
+    /* Комірки таблиці ріжуть переповнення, а overflow: hidden робить
+       комірку скролпортом для sticky — і текст переставав чіплятись. */
+    overflow: visible;
+  }
+  /* Рядок тягнеться на всю ширину таблиці, тож при горизонтальному
+     скролі текст виїжджав за край. Він тримається лівого краю, як і
+     колонки воркера й таски. */
+  .sum-in {
+    /* Тонкий рядок-примітка, а не ще один рядок таблиці (Тетяна,
+       15 грудня). Починається від колонки з галочкою, не від Worker. */
+    position: sticky; left: 16px; width: max-content; max-width: 900px;
+    /* Два приводи можуть не влізти в рядок — переносимо, а не обрізаємо. */
+    white-space: normal; padding: 4px 0;
+    display: flex; align-items: flex-start; gap: 6px;
+    font-size: 13px; line-height: 18px; color: var(--status-yellow-text, #b47425);
+  }
+  /* Висота іконки = висота рядка тексту, тож вона стоїть по центру
+     першого рядка, а не підскакує до базової лінії. */
+  .sum-ai { display: inline-flex; align-items: center; height: 18px; flex-shrink: 0; color: var(--status-yellow-text, #b47425); }
+  /* Роздільник — тонка вертикальна риска, не крапка. */
+  .sum-sep { flex: 0 0 1px; height: 12px; margin-top: 3px; background: currentColor; opacity: .45; }
+
+  .sum-lab { font-weight: 600; white-space: nowrap; color: var(--status-yellow-text, #b47425); }
+
+  /* An allowance line, so it cannot be mistaken for an hours line. */
+  .alw-line { display: flex; align-items: center; gap: 8px; }
+
+  .alw-of { font-size: 14px; color: var(--text-main); }
+  .alw-against { display: block; font-size: 12px; color: var(--grey-600); }
+
 
   /* The superintendent is not a supervisor, so the screen has to be
      told whose team it is showing. (R19) */
@@ -274,9 +380,15 @@
 
   /* The worker stays put while the rest scrolls: a row read at the far
      right still says whose time it is. (R21, 15 Dec) */
-  #grid-head th.col-lead, #grid-body td.col-lead { position: sticky; z-index: 3; background: var(--white); }
+  /* Жорсткий білий тут затирав заливку рядка-батька, вибраного рядка і
+     ховера: липка комірка малювала свій фон поверх рядкового. Вона має
+     брати фон рядка, а не свій — рядок завжди має колір, тож прозорою
+     вона не стане і текст під неї не підлізе. */
+  #grid-head th.col-lead { position: sticky; z-index: 3; background: var(--white); }
+  #grid-body td.col-lead { position: sticky; z-index: 3; background: inherit; }
   #grid-head th.col-lead { z-index: 6; }
   tbody tr.foreign td.col-lead { background: #fbfbfd; }
+
 
   /* ═══ REVIEW MARKS — ітерація 3. Delete with the script block. ═══ */
   .rvm {
@@ -522,6 +634,8 @@
   td.col-day .hr-st { margin-right: 4px; }
   /* The chip carries its own dot already, so the icon replaces it. */
   .status-sec .st-ico { display: inline-flex; align-items: center; margin-right: -2px; }
+  .st-plain { font-size: 14px; color: var(--grey-600); }
+  #grid tbody tr.appr .st-plain { color: var(--grey-400); }
   .status-sec:has(.st-ico)::before { display: none; }
 
   .cell-pop {
@@ -552,8 +666,9 @@
   /* The same flag Supervisor Timesheets marks an allowance with. */
   .alw-mark {
     display: inline-flex; align-items: center; flex-shrink: 0;
-    margin-right: auto; color: var(--grey-500); cursor: pointer; vertical-align: -2px;
+    margin-right: auto; color: var(--alw); cursor: pointer; vertical-align: -3px;
   }
+  td.col-hrs .tot-alw { margin: 0 6px 0 0; }
   .alw-mark:hover { color: var(--text-main); }
   .hr-cell .alw-mark + .hr-st { margin-right: auto; margin-left: 2px; }
   .hr-cell .alw-mark:has(+ .hr-st) { margin-right: 0; }
@@ -623,12 +738,13 @@
      being checked, so they are not the same size. */
   #grid thead th { vertical-align: middle; }
   .day-head { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; line-height: 16px; }
-  .day-head .dnum { font-size: 12px; font-weight: 500; color: var(--grey-600); white-space: nowrap; }
+  /* Набір стилів тексту — спека, §5: підпис колонки один для всіх колонок. */
+  .day-head .dnum { font-size: 14px; font-weight: 500; color: var(--text-87, var(--text-main)); white-space: nowrap; }
   .day-head .dtot {
     display: flex; align-items: center; justify-content: flex-end; gap: 5px;
     margin-top: 5px; padding-top: 4px; align-self: stretch;
     border-top: 1px solid var(--grey-300);
-    font-size: 15px; font-weight: 600; color: var(--text-main);
+    font-size: 14px; font-weight: 600; color: var(--text-main);
     font-variant-numeric: tabular-nums;
   }
   .day-head .dtot.over { color: var(--error); }
@@ -670,11 +786,21 @@
   /* The figure takes the left edge, the same edge its date and its
      total take; the marks follow it. */
   #grid th.col-day, #grid td.col-day { text-align: left; padding: 0; position: relative; }
+  /* Шапка днів липне, як і решта шапки: «relative» вище перебивав sticky,
+     і рядки груп при скролі заїжджали на дати. */
+  #grid thead th.col-day { position: sticky; top: 0; }
   .day-head { align-items: flex-start; }
   /* The heading sits on the same inset as the figures under it, not on
      the column rule. */
   #grid thead th.col-day { padding: 0 8px 0 13px; }
   .day-head .dtot { justify-content: flex-start; }
+  /* Одне правило вирівнювання: значення, які вводять (дні, Hours на
+     Entries), — ліворуч; підсумок (Total на Period) — праворуч, і підпис
+     над ним теж праворуч. */
+  #grid thead th.col-hrs .day-head { align-items: flex-end; }
+  #grid thead th.col-hrs .day-head .dtot { justify-content: flex-end; }
+  body:not(.mode-period) #grid thead th.col-hrs,
+  body:not(.mode-period) #grid tbody tr.g-row td.col-hrs { text-align: left; padding-left: 13px; }
   /* Days are columns, so they have rules: a mark near a cell's edge
      belongs to whichever column the eye decides, unless there is one. */
   #grid th.col-day, #grid td.col-day { box-shadow: inset 1px 0 0 var(--grey-200); }
@@ -770,7 +896,7 @@
   .tn-code, .tn-rest { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tn-code { font-weight: 500; color: var(--text-main); line-height: 18px; }
   .tn-rest { margin-top: 1px; font-size: 12px; line-height: 16px; color: var(--grey-600); }
-  .tn-sitex { font-weight: 500; color: var(--grey-700); }
+  .tn-sitex { font-weight: 400; color: inherit; }
   #grid tbody tr.appr .tn-sitex { color: var(--grey-400); }
   #grid tbody tr.appr .tname { opacity: 0.5; }
 
@@ -905,15 +1031,26 @@
   .rvx-task .rvx-note { margin-top: 3px; }
   .rvx-task.off .rvx-code, .rvx-task.off .rvx-lh, .rvx-task.off .rvx-note, .rvx-task.off .rvx-tag { color: var(--grey-400); }
 
-  /* ─── Bulk line: the toolbar's place, not a floating bar ─────────── */
+  /* ─── Панель вибраного ────────────────────────────────────────────
+     Один компонент, зчеплений з таблицею згори, а не самотній рядок
+     десь вище і не плаваюча пігулка. Раніше було незрозуміло, до чого
+     застосовується кнопка (Наталія, 15 грудня). */
   .sel-bar, .sel-bar.open {
     position: static; left: auto; bottom: auto; transform: none; z-index: auto;
-    box-shadow: none; border: none; background: none; border-radius: 0; padding: 0;
-    opacity: 1; pointer-events: auto; transition: none;
+    box-shadow: none; opacity: 1; pointer-events: auto; transition: none;
+    align-items: center; gap: 12px; min-height: 56px;
+    margin: 0; padding: 0 16px;
+    border: 1px solid var(--grey-300); border-radius: 12px;
+    background: none;
   }
-  .sel-bar { display: none; align-items: center; gap: 12px; min-height: 40px; margin-bottom: 16px; }
+  .sel-bar { display: none; }
   .sel-bar.open { display: flex; }
+  /* Панель стоїть окремим блоком над таблицею, зі штатним проміжком
+     від неї: склеєні, вони читались як один довгий заголовок. */
   body.has-picked .toolbar { display: none; }
+  body.locked #modeswitch button[disabled], body.locked #date-dd .dd-trigger[disabled] {
+    opacity: 0.5; pointer-events: none;
+  }
   .sel-n { font-size: 14px; font-weight: 600; color: var(--text-main); }
   .sel-what { font-size: 13px; font-weight: 400; color: var(--grey-600); }
   .sel-bar .btn-text {
@@ -938,7 +1075,7 @@
      Blue, because they act; bare until the row is under the pointer, so
      a column of thirty buttons is not a column of thirty boxes. */
   #grid th.col-act, #grid td.col-act {
-    padding: 0 12px 0 0; overflow: visible; text-overflow: clip; text-align: center;
+    padding: 0 12px 0 0; overflow: visible; text-overflow: clip; text-align: right;
   }
   #grid .row-act {
     width: 28px; height: 28px; border-radius: 6px;
@@ -947,9 +1084,9 @@
   }
   #grid tbody tr:hover .row-act { border-color: var(--grey-350); background: var(--white); }
   #grid .row-act:hover { border-color: var(--primary); background: var(--bg-blue-light); color: var(--primary); }
-  #grid .row-act.row-drop { color: var(--grey-500); }
+  #grid .row-act.row-drop { color: var(--primary); }
   #grid .row-acts { display: inline-flex; gap: 4px; }
-  #grid tbody tr:hover .row-act.row-drop { color: var(--grey-600); }
+  #grid tbody tr:hover .row-act.row-drop { color: var(--primary); }
   #grid .row-act.row-drop:hover { border-color: var(--error); background: var(--white); color: var(--error); }
 
   /* The frozen band on the right — the total and the actions — is ruled
@@ -979,7 +1116,7 @@
   .rvx-code { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 
   #grid .row-act:disabled, #grid tbody tr:hover .row-act:disabled, #grid .row-act:disabled:hover {
-    color: var(--grey-400); border-color: transparent; background: none; cursor: default;
+    color: var(--grey-300); border-color: transparent; background: none; cursor: not-allowed;
   }
 </style>
 </head>
@@ -1030,15 +1167,6 @@
            The product's bulk pattern, as Leave Requests has it: not a bar
            floating over the table but the toolbar's own line, taken over
            while something is picked and handed back when it is cleared. -->
-      <div class="sel-bar" id="sel-bar" role="region" aria-label="Selected entries">
-        <span class="sel-n" id="sel-n"></span>
-        <span class="sel-what" id="sel-what"></span>
-        <button class="btn-text" type="button" id="sel-clear">Clear</button>
-        <span class="sel-sp">
-          <button class="btn-ghost" type="button" id="sel-back" hidden>Back</button>
-          <button class="btn-primary" type="button" id="sel-approve">Review &amp; approve</button>
-        </span>
-      </div>
 
       <div class="toolbar">
         <div class="search-wrap">
@@ -1053,8 +1181,9 @@
             <select id="sup-of"></select>
           </div>
           <label class="all-hours" id="all-hours-wrap">
-            <input type="checkbox" id="all-hours" />
-            <span>All hours for my workers</span>
+            <input type="checkbox" id="all-hours" role="switch" />
+            <span class="sw" aria-hidden="true"></span>
+            <span>All hours</span>
           </label>
           <button class="btn-ghost" type="button" id="btn-collapse" hidden></button>
           <div class="gb-wrap" id="gb-wrap">
@@ -1097,7 +1226,16 @@
         </div>
       </div>
 
-      <div class="table-card">
+      <div class="sel-bar" id="sel-bar" role="region" aria-label="Selected entries">
+        <span class="sel-n" id="sel-n"></span>
+        <span class="sel-what" id="sel-what"></span>
+        <button class="btn-text" type="button" id="sel-clear">Clear</button>
+        <span class="sel-sp">
+          <button class="btn-ghost" type="button" id="sel-back" hidden>Back</button>
+          <button class="btn-primary" type="button" id="sel-approve">Review &amp; approve</button>
+        </span>
+      </div>
+      <div class="table-card" id="table-card">
         <div class="table-scroll">
           <table id="grid">
             <colgroup id="grid-cols"></colgroup>
@@ -1289,6 +1427,11 @@
     'MMA VIGILANT ROV':   ['Nair, Priya'],
     'SA BHP OLYMPIC DAM': ['Okafor, Grace', 'Webb, Marcus']
   };
+  /* Хто дивиться на екран. Супервайзер веде свої сайти; чужий
+     воркспейс — виняток, а не половина таблиці. */
+  var HOME_NAME = 'Okafor, Grace';
+  var OWN_SITES = ['MMA VIGILANT – 360', 'SA BHP OLYMPIC DAM'];
+
   var PROJECTS = {
     'MMA VIGILANT – 360': ['Vigilant 360 Refit', 'Shutdown Factory XYZ'],
     'MMA VIGILANT ROV':   ['ROV Mobilisation', 'Subsea Survey'],
@@ -1310,8 +1453,15 @@
   };
   /* The same colours the Supervisor screen uses, so a status reads the
      same whichever structure it is on. */
-  var STATUS_COLOR = { Draft: 'grey', Submitted: 'blue', Revised: 'lime', Finalised: 'green',
+  /* Finalised — сірий із замком: закрите назавжди не має сперечатися
+     кольором з Approved (Тетяна, 15 грудня). */
+  var STATUS_COLOR = { Draft: 'grey', Submitted: 'blue', Revised: 'lime', Finalised: 'grey',
     Open: 'grey', Approved: 'lime' };
+  /* Ієрархія сигналів (спека, §4): чип — тільки в стану, який чогось
+     вимагає від супервайзера (Submitted, Revised). Open і Approved —
+     звичайний текст: перший ще не його справа, другий уже зроблений. */
+  /* Усі статуси — чипи однієї форми (Тетяна, 15 грудня); різниця в
+     кольорі й значку, кольори — ті самі, що на екрані Supervisor. */
   function statusChip(st) {
     var m = STATUS_META[st] || STATUS_META.Draft;
     return '<span class="status-sec status-sec-' + (STATUS_COLOR[st] || 'grey') + '">' +
@@ -1365,7 +1515,10 @@
 
         var lines = 1 + ((n + w) % 2);
         for (var a = 0; a < lines; a++) {
-          var site = pick(SITES, n + a);
+          /* Більшість годин — на своїх сайтах. На чужий воркспейс
+             заходить кожен девʼятий рядок: саме стільки, щоб палка
+             виділяла виняток, а не фарбувала таблицю. */
+          var site = ((n + a + w) % 9 === 0) ? 'MMA VIGILANT ROV' : pick(OWN_SITES, n + a);
           var fields = SITE_FIELDS[site];
           var levels = fields.map(function (f, i) { return pick(f.values, n + a + i * 2); });
           var hrs = [4, 6, 8, 10, 12][(n + a) % 5];
@@ -1376,11 +1529,19 @@
             id: 'e' + out.length,
             date: iso(day),
             site: site,
-            sup: pick(SUPS[site], n + a),
+            /* На своєму сайті рядок майже завжди твій; зрідка його
+               завів інший супервайзер того ж сайту. На чужому сайті
+               він чужий за визначенням. */
+            sup: SUPS[site].indexOf(HOME_NAME) === -1 ? SUPS[site][0]
+              : ((n + a + w) % 11 === 0
+                  ? (SUPS[site].filter(function (x) { return x !== HOME_NAME; })[0] || HOME_NAME)
+                  : HOME_NAME),
             worker: who,
             project: pick(PROJECTS[site], n + a),
             task: levels.join(' | '),
-            status: pick(STATUSES, Math.floor((n + d) / 2)),
+            /* Цього тижня закрите — це Approved: payroll ще не закрив
+               тиждень. Finalised — у минулих тижнях. */
+            status: (function (st) { return st === 'Finalised' && d >= 0 ? 'Approved' : st; })(pick(STATUSES, Math.floor((n + d) / 2))),
             allowances: [],
             /* Some sites book a start and a finish and derive the hours;
                others book the hours straight. Both shapes have to be on
@@ -1396,7 +1557,10 @@
 
           /* An allowance is claimed against work already done, on a line
              of its own with no hours — the same rule as the other screen. */
-          if ((n + a) % 4 === 0) {
+          /* Thinned from every fourth line: an allowance on a quarter of
+             the rows made the table read as if allowances were the norm,
+             and lit every date heading as partly approved. */
+          if ((n + a) % 13 === 0) {
             var alw = pick(ALLOWANCES, n + a);
             var host = out[out.length - 1];
             out.push({
@@ -1466,7 +1630,9 @@
       ours[3].allowances = [{ name: ALLOWANCES[0].name, type: ALLOWANCES[0].type, qty: 1 }];
     }
     /* One day half settled: the allowance went through on Entries, the
-       hours did not. Period has to be able to say that. (R20) */
+       hours did not. Exactly one, on one day — seeding more lit the
+       "Partly approved" badge on every group heading, and a mark that
+       is on everything marks nothing. (R20) */
     if (ours[0]) {
       var h0 = ours[0];
       h0.status = 'Submitted';
@@ -1477,8 +1643,93 @@
         start: '', finish: '', hours: '', by: h0.worker, editedBy: h0.worker
       });
     }
+
+    /* ─── Вітрина для показу (15 грудня) ─────────────────────────────
+       Шість воркерів поточного тижня, кожен — один сценарій. Це той самий
+       масив ENTRIES, тож Entries і Period показують одні й ті самі рядки,
+       як у житті: перемикаєш вигляд, а не дані.
+         Nguyen    — чистий тиждень, усе Submitted, жодних приводів
+         Kowalski  — свої + чужий воркспейс у ті самі дні → Pay attention
+         Haddad    — один дуже довгий день → Pay attention
+         Okoro     — дві матрьошки: allowance з кількістю і два allowance разом
+         Patel     — усі статуси підряд; allowance уже апрувнутий, години ні
+         Fischer   — більшу частину тижня в чужому воркспейсі (видно з All hours),
+                     там же allowance; і один день на два воркспейси */
+    var ROV = 'MMA VIGILANT ROV', V360 = 'MMA VIGILANT – 360', OD = 'SA BHP OLYMPIC DAM';
+    function sh(worker, di, site, task, hrs, status, o) {
+      o = o || {};
+      var per = entryModeFor(site) === 'period', st = o.start || '07:00';
+      var e = {
+        id: 'e-show-' + out.length, date: iso(addDays(THIS_MON, di)), site: site,
+        sup: o.sup || HOME_NAME, worker: worker, project: PROJECTS[site][o.pj || 0],
+        task: task, status: status, allowances: [],
+        start: per ? st : '', finish: per ? plusHours(st, hrs) : '',
+        comment: o.comment || '', hours: hrs, by: worker, editedBy: worker
+      };
+      out.push(e);
+      return e;
+    }
+    function shAlw(host, list, status) {
+      out.push({
+        id: 'e-show-' + out.length, date: host.date, site: host.site, sup: host.sup,
+        worker: host.worker, project: host.project, task: host.task,
+        status: status || host.status,
+        allowances: list.map(function (x) { return { name: x[0], type: x[1] ? 'amount' : 'check', qty: x[1] || null }; }),
+        start: '', finish: '', comment: '', hours: '', by: host.worker, editedBy: host.worker
+      });
+    }
+
+    // 1. Чистий тиждень
+    [0, 1, 2, 3, 4].forEach(function (d) {
+      sh('Nguyen, Linh', d, OD, 'WORK-00123 | CC-1140 | Labour', 8, 'Submitted',
+        d === 2 ? { comment: 'Crane was down most of the morning, waited on the fitter.' } : null);
+    });
+
+    // 2. Два воркспейси в ті самі дні
+    [0, 1, 2, 3].forEach(function (d) {
+      sh('Kowalski, Adam', d, V360, 'WORK-00124 | Replace hydraulic hose | Labour', 8, 'Submitted');
+    });
+    sh('Kowalski, Adam', 1, ROV, 'JOB-00478 | Deck handling | Labour', 4, 'Submitted', { sup: 'Nair, Priya', start: '15:00' });
+    sh('Kowalski, Adam', 2, ROV, 'JOB-00478 | Deck handling | Labour', 6, 'Submitted', { sup: 'Nair, Priya', start: '15:00' });
+
+    // 3. Один дуже довгий день
+    sh('Haddad, Sara', 0, OD, 'WORK-00201 | CC-1163 | Labour', 8, 'Submitted');
+    sh('Haddad, Sara', 1, OD, 'WORK-00201 | CC-1163 | Labour', 8, 'Submitted');
+    sh('Haddad, Sara', 3, OD, 'WORK-00201 | CC-1163 | Labour', 14, 'Submitted',
+      { comment: 'Stayed back to finish the tie-in before nightshift.' });
+    sh('Haddad, Sara', 4, OD, 'WORK-00201 | CC-1163 | Labour', 10, 'Draft');
+
+    // 4. Матрьошки
+    var ok1 = sh('Okoro, Daniel', 0, V360, 'WORK-00187 | Weld handrail section | Labour', 10, 'Submitted');
+    shAlw(ok1, [['Height Allowance', 2]]);
+    var ok2 = sh('Okoro, Daniel', 1, V360, 'WORK-00187 | Weld handrail section | Labour', 10, 'Submitted');
+    shAlw(ok2, [['Height Allowance', 2]]);
+    sh('Okoro, Daniel', 2, V360, 'WORK-00187 | Weld handrail section | Labour', 10, 'Submitted');
+    var ok3 = sh('Okoro, Daniel', 3, OD, 'WORK-00123 | CC-1155 | Labour', 8, 'Draft');
+    shAlw(ok3, [['Breakfast'], ['Night Shift']]);
+
+    // 5. Усі статуси; allowance вже апрувнутий, години — ні
+    sh('Patel, Ravi', 0, OD, 'WORK-00201 | CC-1140 | Labour', 8, 'Finalised');
+    sh('Patel, Ravi', 1, OD, 'WORK-00201 | CC-1140 | Labour', 8, 'Approved');
+    var pt = sh('Patel, Ravi', 2, OD, 'WORK-00201 | CC-1140 | Labour', 8, 'Submitted');
+    shAlw(pt, [['Travel Allowance', 1]], 'Approved');
+    sh('Patel, Ravi', 3, OD, 'WORK-00201 | CC-1140 | Labour', 8, 'Draft');
+    sh('Patel, Ravi', 4, OD, 'WORK-00201 | CC-1140 | Labour', 6, 'Revised',
+      { comment: 'Called out early — travel claimed separately.' });
+
+    // 6. Здебільшого в чужому воркспейсі
+    sh('Fischer, Jonas', 0, OD, 'WORK-00123 | CC-1155 | Labour', 8, 'Submitted');
+    sh('Fischer, Jonas', 0, OD, 'WORK-00201 | CC-1163 | Waiting for materials', 4, 'Submitted', { sup: 'Webb, Marcus' });
+    var fz = sh('Fischer, Jonas', 1, ROV, 'JOB-00492 | ROV dive | Labour', 10, 'Submitted', { sup: 'Nair, Priya', start: '06:00' });
+    shAlw(fz, [['Dive Allowance', 1]]);
+    sh('Fischer, Jonas', 2, ROV, 'JOB-00492 | ROV dive | Labour', 10, 'Submitted', { sup: 'Nair, Priya', start: '06:00' });
+    sh('Fischer, Jonas', 3, ROV, 'JOB-00492 | ROV dive | Weather standby', 10, 'Draft', { sup: 'Nair, Priya', start: '06:00' });
+    sh('Fischer, Jonas', 4, OD, 'WORK-00123 | CC-1155 | Labour', 8, 'Draft');
+
     return out;
   })();
+  ['Nguyen, Linh', 'Kowalski, Adam', 'Haddad, Sara', 'Okoro, Daniel', 'Patel, Ravi', 'Fischer, Jonas']
+    .forEach(function (x) { if (WORKERS.indexOf(x) === -1) WORKERS.push(x); });
 
   /* ─── Columns ─────────────────────────────────────────────────────
      Every field is both a column and something you can group on. Group
@@ -1510,7 +1761,7 @@
   function allowText(e) {
     return (e.allowances || []).map(function (x) {
       return x.type === 'amount' ? x.name + ' ' + x.qty : x.name;
-    }).join(' · ');
+    }).join(' | ');
   }
   function allowHtml(e) {
     if (!e.allowances.length) return '<span class="cell-empty">&mdash;</span>';
@@ -1552,6 +1803,9 @@
     reviewing: false,
     asSup: ''                            // superintendent looking at one team
   };
+  /* Які рядки Period розгорнуто на години + allowance. */
+  var alwSplit = Object.create(null);
+
   var collapsed = Object.create(null);
   function showAll() { return state.allHours || state.reviewing; }
   var draft = Object.create(null);   // 'entryId|date' -> hours typed and not yet saved
@@ -1685,7 +1939,16 @@
     });
     return out.sort();
   })();
-  var HOME_SUP = ALL_SUPS[0] || '';
+  /* «Я» — це той, під ким стоїть більшість рядків, а не перший за
+     абеткою: інакше екран вважає своїми чужі години. */
+  var HOME_SUP = (function () {
+    var n = Object.create(null), best = '', top = 0;
+    ENTRIES.forEach(function (e) {
+      n[e.sup] = (n[e.sup] || 0) + 1;
+      if (n[e.sup] > top) { top = n[e.sup]; best = e.sup; }
+    });
+    return best || ALL_SUPS[0] || '';
+  })();
   /* A superintendent sees no team of their own, so they borrow one: the
      screen then shows exactly what that supervisor would see. It filters
      the workers, not the tasks. (R19) */
@@ -1778,16 +2041,17 @@
        Submitted  the worker is done; the supervisor can still correct
        Approved   the supervisor said yes; nobody types
        Finalised  payroll closed it; nobody types, approval stays          */
-  /* Finalised is shown as Approved for now: how the two differ is a
-     question for Stijn, and two closed states on one screen read as one
-     too many. */
-  var STATE_ORDER = ['Open', 'Submitted', 'Approved'];
+  /* Approved і Finalised — різні кроки (Тетяна, 15 грудня): Approved —
+     супервайзер підписав; Finalised — далі закрито (payroll), назад не
+     відкликати. Обидва закриті для редагування й вибору. */
+  var STATE_ORDER = ['Open', 'Submitted', 'Approved', 'Finalised'];
   function entryState(e) {
-    if (e.status === 'Finalised' || approved[e.id]) return 'Approved';
+    if (e.status === 'Finalised') return 'Finalised';
+    if (e.status === 'Approved' || approved[e.id]) return 'Approved';
     if (e.status === 'Submitted') return 'Submitted';
     return 'Open';                       // Draft and Revised are still the worker's
   }
-  function isClosed(e) { return entryState(e) === 'Approved'; }
+  function isClosed(e) { var s = entryState(e); return s === 'Approved' || s === 'Finalised'; }
 
   /* A row still being added has nothing to approve yet, and a closed one
      is out of the running. */
@@ -1798,6 +2062,16 @@
       out.push({ key: e.id, worker: e.worker, date: e.date, site: e.site, e: e });
     });
     return out;
+  }
+  /* У review на екрані лишаються чужі години для порівняння, але суми
+     рахують тільки те, що підписуєш (спека, §4). */
+  function counted(list) {
+    return state.reviewing ? list.filter(function (e) { return picked[keyOf(e)] === true; }) : list;
+  }
+  /* Підсумок рядка в review: якщо в рядку щось вибрано — тільки вибране;
+     чужий рядок для порівняння показує свої години як є. */
+  function rowSet(set) {
+    return state.reviewing && set.some(function (e) { return picked[keyOf(e)] === true; }) ? counted(set) : set;
   }
   function selected() {
     return unitsIn(rows()).filter(function (u) { return picked[u.key] === true; });
@@ -1869,9 +2143,11 @@
     scope.forEach(function (e) { if (e.isNew) return; n++; if (isClosed(e)) done++; });
     if (!n || !done) return '';
     var tip = done + ' of ' + n + ' entr' + (n === 1 ? 'y' : 'ies') + ' approved';
-    return done === n
-      ? '<span class="roll-chip all" data-tip="' + tip + '">Approved</span>'
-      : '<span class="roll-chip" data-tip="' + tip + '">Partly approved</span>';
+    /* «Partly approved» знято (Тетяна, 15 грудня): на майже кожній групі
+       він горів однаково і нічого не вирішував. Повністю закрита група
+       лишається підписаною — це вже відповідь «сюди не заходь». */
+    if (done !== n) return '';
+    return '<span class="roll-chip all" data-tip="' + tip + '">Approved</span>';
   }
 
   /* Approving closes the hours at once, so one wrong click must be
@@ -1929,6 +2205,34 @@
   /* Above this, a day is read rather than waved through. A number to
      argue about with Stijn, not a settled one — see Q4. */
   var LONG_DAY = 12;
+  /* Скільки воркер має за день: у мене і в інших воркспейсах. Одна
+     правда для Period і Entries — хайлайт не може казати різне. */
+  function dayLoad(who, d) {
+    var mine = 0, ext = 0;
+    ENTRIES.forEach(function (x) {
+      if (x.worker !== who || x.date !== d) return;
+      var h = Number(x.hours) || 0;
+      if (x.sup === MY_SUP_()) mine += h; else ext += h;
+    });
+    return { mine: mine, ext: ext, t: mine + ext, two: !!(mine && ext),
+             flag: !!(mine && ext) || mine + ext > LONG_DAY };
+  }
+  function WD_SHORT(isoDate) { return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][fromIso(isoDate).getDay()]; }
+  function sumRowHtml(span, text, tail) {
+    return '<tr class="sum-row"><td colspan="' + span + '">' +
+      '<span class="sum-in"><span class="sum-ai">' + ICO_AI + '</span>' +
+      '<span class="sum-lab">Pay attention:</span><span>' + Shell.esc(text) + '</span>' +
+      (tail ? '<span class="sum-sep"></span><span>' + Shell.esc(tail) + '</span>' : '') +
+      '</span></td></tr>';
+  }
+  /* «14 h, 12 h +3 more»: два найважчі, решта — числом. */
+  function topTwo(list) {
+    list.sort(function (a, b) { return b.t - a.t; });
+    return list.slice(0, 2).map(function (x) { return x.s; }).join(', ') +
+      (list.length > 2 ? ' +' + (list.length - 2) + ' more' : '');
+  }
+  /* Заглушка: справжню норму тижня має підтвердити Стейн. */
+  var WEEK_NORM = 38;
   function dayHoursAll(worker, date) {
     var n = 0;
     ENTRIES.forEach(function (x) {
@@ -1962,6 +2266,7 @@
      15 Dec: the separate window said almost the same thing in another
      shape, so the step from picking to reading was a step of thinking.
      Now the picked rows open where they are. (R15) */
+
   function enterReview() {
     if (!selected().length) return;
     state.reviewing = true;
@@ -1969,6 +2274,7 @@
     render();
   }
   function leaveReview() {
+    rvOpen = Object.create(null);
     state.reviewing = false;
     document.body.classList.remove('reviewing');
     render();
@@ -1976,7 +2282,7 @@
   function approveNow() {
     var sel = selected();
     if (!sel.length) return;
-    sel.forEach(function (u) { u.e.status = 'Finalised'; });
+    sel.forEach(function (u) { u.e.status = 'Approved'; });
     clearPick();
     leaveReview();
     Shell.snackbar(sel.length + ' entr' + (sel.length === 1 ? 'y' : 'ies') + ' approved');
@@ -1985,12 +2291,99 @@
   /* Rows that were picked open underneath themselves. Done after the
      table is built rather than inside the row builders, so the two views
      keep one implementation. */
+  /* Які рядки розкрито в approve-моді. Деталі більше не вилазять самі:
+     таблиця і так складна, тож вони чекають на кнопку (Наталія). */
+  var rvOpen = Object.create(null);
+  function rowRef(tr) {
+    return tr.getAttribute('data-grp') || tr.getAttribute('data-eid') || '';
+  }
+
+  /* Невибране зникає; заголовок, під яким нічого не лишилось, теж. */
+  function bulkFilter() {
+    var body = el('grid-body');
+    if (!body || !state.reviewing) return;
+    var rows = [].slice.call(body.children);
+    /* Чужі години в approve-моді — це порівняння, а не список. Лишаємо
+       тільки ті, що стосуються того самого воркера і дня, що й вибране;
+       решта — шум, якого на екрані бути не повинно. */
+    /* Тетяна, 15 грудня: в approve-моді бачимо all hours. Чужі години —
+       кожного вибраного воркера за весь період, а не тільки ті самі дні:
+       перетин видно лише на тлі всього тижня. */
+    var want = Object.create(null);
+    selected().forEach(function (u) { want[u.worker] = 1; });
+    var byId = Object.create(null);
+    ENTRIES.forEach(function (e) { byId[e.id] = e; });
+    function relevant(tr) {
+      var ids = (tr.getAttribute('data-grp') || tr.getAttribute('data-eid') || '').split(',');
+      return ids.some(function (i) {
+        var e = byId[i];
+        return e && want[e.worker];
+      });
+    }
+    rows.forEach(function (tr) {
+      if (tr.classList.contains('g-row') || tr.classList.contains('rv-row')) return;
+      if (tr.classList.contains('sum-row')) return;   // хайлайт лишається і в review
+      if (tr.classList.contains('picked')) return;
+      if (tr.classList.contains('foreign') && relevant(tr)) return;
+      tr.classList.add('rv-hide');
+    });
+    /* Розкрита матрьошка: сама головна не вибрана, але без неї діти
+       висіли б без назви таски. Вона лишається, якщо під нею є вибране. */
+    rows.forEach(function (tr, i) {
+      if (!tr.classList.contains('alw-parent') || !tr.classList.contains('rv-hide')) return;
+      for (var j = i + 1; j < rows.length && rows[j].classList.contains('alw-child'); j++) {
+        if (!rows[j].classList.contains('rv-hide')) { tr.classList.remove('rv-hide'); break; }
+      }
+    });
+    function depthOf(tr) { return +((tr.className.match(/\bd(\d)\b/) || [])[1] || 1); }
+    for (var i = rows.length - 1; i >= 0; i--) {
+      var tr = rows[i];
+      if (!tr.classList.contains('g-row')) continue;
+      var d = depthOf(tr), any = false;
+      for (var j = i + 1; j < rows.length; j++) {
+        var n = rows[j];
+        if (n.classList.contains('sum-row')) continue;
+        if (n.classList.contains('g-row')) {
+          if (depthOf(n) <= d) break;
+          if (!n.classList.contains('rv-hide')) { any = true; break; }
+          continue;
+        }
+        if (!n.classList.contains('rv-hide')) { any = true; break; }
+      }
+      if (!any) tr.classList.add('rv-hide');
+    }
+    /* Хайлайт іде за своїм воркером: сховано воркера — сховано й хайлайт. */
+    rows.forEach(function (tr, i) {
+      if (tr.classList.contains('sum-row') && i && rows[i - 1].classList.contains('rv-hide')) tr.classList.add('rv-hide');
+    });
+  }
+
+  /* Кнопка «деталі» на кожному вибраному рядку. */
+  function markReviewInfo() {
+    var body = el('grid-body');
+    if (!body || !state.reviewing) return;
+    [].slice.call(body.querySelectorAll('tr.picked')).forEach(function (tr) {
+      var act = tr.lastElementChild;
+      if (!act || act.querySelector('.rv-info')) return;
+      var on = !!rvOpen[rowRef(tr)];
+      act.insertAdjacentHTML('afterbegin',
+        '<button class="rv-info' + (on ? ' on' : '') + '" type="button" data-rvinfo="' +
+        Shell.esc(rowRef(tr)) + '" data-tip="' + (on ? 'Hide details' : 'Show details') +
+        '" aria-label="Details">' +
+        '<svg width="14" height="14" viewBox="0 0 16 16" fill="none">' +
+        '<circle cx="8" cy="8" r="6.2" stroke="currentColor" stroke-width="1.3"/>' +
+        '<path d="M8 7.2v4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
+        '<circle cx="8" cy="4.9" r="0.8" fill="currentColor"/></svg></button>');
+    });
+  }
+
   function openPicked() {
     var body = el('grid-body');
     if (!body || !state.reviewing) return;
     var byId = Object.create(null);
     ENTRIES.forEach(function (e) { byId[e.id] = e; });
     Array.prototype.slice.call(body.querySelectorAll('tr.picked')).forEach(function (tr) {
+      if (!rvOpen[rowRef(tr)]) return;
       var ids = (tr.getAttribute('data-grp') || tr.getAttribute('data-eid') || '').split(',');
       var set = ids.map(function (i) { return byId[i]; }).filter(Boolean);
       if (!set.length) return;
@@ -2015,13 +2408,13 @@
       var open = document.createElement('tr');
       open.className = 'rv-row';
       open.innerHTML = '<td colspan="' + cols + '"><div class="rv-open">' +
-        f('Worker', e.worker) + f('Site', e.site) + f('Supervisor', e.sup) +
-        f('Project', e.project) + f('Task', e.task) +
-        f('Hours', fmtHours(hrs) + ' h') +
+        /* Тільки те, чого в рядку немає: воркер, таска, сайт і години вже
+           стоять у самому рядку. */
+        f('Project', e.project) +
         (e.start ? f('Start \u2013 finish', e.start + ' \u2013 ' + e.finish) : '') +
         f('Entered by', e.by || e.worker) +
         (alw.length ? f('Allowances', alw.join(', ')) : '') +
-        (cmt.length ? f('Comment', cmt.join(' \u00b7 ')) : '') +
+        (cmt.length ? f('Comment', cmt.join(' | ')) : '') +
         (flags.length ? '<div class="rv-f" style="flex-basis:100%">' +
           flags.map(function (x) {
             return '<span class="rv-flag">' + Shell.esc(x) + '</span>';
@@ -2043,12 +2436,13 @@
       tr.classList.add('foreign');
       var pick = tr.querySelector('.col-pick');
       if (pick) pick.innerHTML = '';
-      var lead = tr.querySelector('td.col-lead.last') || tr.querySelector('td.col-lead');
-      if (lead && !lead.querySelector('.foreign-mark')) {
-        lead.insertAdjacentHTML('afterbegin',
-          '<span class="foreign-mark" data-tip="' +
-          Shell.esc(e.sup + ' \u00b7 ' + e.site + ' \u2014 another supervisor\u2019s hours, shown for context') +
-          '">\u2022</span>');
+      /* Палка — і все. Підпис поруч із нею додавав рядку третій рівень
+         і повторював те, що палка вже каже. Назва воркспейсу живе в
+         підказці на самому рядку. */
+      var cell = tr.querySelector('td[data-k="task"]');
+      if (cell && !cell.hasAttribute('data-tip')) {
+        cell.setAttribute('data-tip',
+          e.sup + ' | ' + e.site + ' \u2014 another workspace, shown for comparison only');
       }
     });
   }
@@ -2063,14 +2457,14 @@
      sheet. Nothing else knows about any of it.
      Or just flip SHOW_MARKS to false.
   ═════════════════════════════════════════════════════════════════ */
-  var SHOW_MARKS = true;
+  var SHOW_MARKS = false;   // ітерація 3 перевірена; крапки вимкнені
   var REVIEW_MARKS = [
     ['#sel-approve', 1,
      'Попап прибрано. На Period кнопка каже Review — вибрані рядки розгортаються тут-таки, '
      + 'і кнопка стає Approve. На Entries одразу Approve: деталі вже в рядку.'],
     ['#all-hours-wrap', 2,
-     'Новий тогл: години, які твої воркери зняли в інших супервайзерів і на інших сайтах. '
-     + 'За замовчуванням вимкнений.'],
+     'Тогл (не чекбокс): години, які твої воркери зняли в інших супервайзерів '
+     + 'і на інших сайтах. За замовчуванням вимкнений.'],
     ['#sel-back', 3,
      'Вихід із режиму перегляду без підтвердження.'],
     ['.rv-open', 4,
@@ -2080,17 +2474,18 @@
      + 'години в іншого супервайзера того ж дня, рядок правив не той, хто вносив, '
      + 'і заявлений allowance. 24 год не беремо — це правило вже спрацьовує на внесенні. '
      + 'Джерело — discovery/competitors/timesheet-approval.md, ідея 1.'],
-    ['.part-appr', 6,
-     'Частково підтверджена комірка: на Entries години й allowance апрувлять окремо, '
-     + 'тож на Period день буває наполовину закритий. Смужка зліва і позначка part; '
-     + 'наведи — побачиш, що саме вже пройшло.'],
-    ['#role-switch', 7,
+    ['.alw-line', 6,
+     'Рядок allowance більше не виглядає як рядок годин з прочерком: він сам каже, '
+     + 'що це allowance і проти якої таски. Раніше відрізнити можна було лише по колонці, '
+     + 'яка зазвичай за краєм екрана. Allowance у мок-даних стало менше — '
+     + 'раніше кожен четвертий рядок, тому кожна група світилась Partly approved.'],
+    ['#role-switch', 8,
      'Нова роль у доці: Superintendent. У нього немає своєї команди, тож він позичає '
      + 'чужу — дропдаун Supervisor угорі. Бачить рівно те, що бачив би той супервайзер.'],
-    ['#sup-pick', 8,
+    ['#sup-pick', 9,
      'Колонка Supervisor з\u2019являється тільки для суперінтенданта. '
      + 'У звичайного супервайзера її немає: сім колонок не влазять, а всі рядки і так його.'],
-    ['.foreign-mark', 9,
+    ['.foreign-mark', 10,
      'Рядок іншого супервайзера: сірий, без чекбокса, тут не підтверджується. '
      + 'Наведи на крапку — побачиш, чий він.']
   ];
@@ -2297,7 +2692,7 @@
           return '<tr><td class="rvp-task">' +
               '<div class="rvx-code">' + Shell.esc(tp[0]) + '</div>' +
               '<div class="rvp-path"><b class="tn-sitex">' + Shell.esc(t.site) + '</b>' +
-                (tp.length > 1 ? ' · ' + Shell.esc(tp.slice(1).join(' | ')) : '') + '</div></td>' +
+                (tp.length > 1 ? ' | ' + Shell.esc(tp.slice(1).join(' | ')) : '') + '</div></td>' +
             dates.map(function (d) {
               return dayCell(t.list.filter(function (e) { return e.date === d; }), info);
             }).join('') +
@@ -2318,7 +2713,7 @@
     var sites = rvDistinct(everything, function (e) { return e.site; });
     return '<div class="rv-head"><div><div class="rv-who">' + Shell.esc(w) + '</div>' +
         '<div class="rv-meta">' + sites.length + ' site' + (sites.length === 1 ? '' : 's') +
-          ' this week · ' + fmtHours(rvHours(everything)) + ' h booked in all</div></div>' +
+          ' this week | ' + fmtHours(rvHours(everything)) + ' h booked in all</div></div>' +
         '<button class="btn-primary" type="button" id="rv-one"' + (live.length ? '' : ' disabled') + '>' +
           (live.length ? 'Approve ' + fmtHours(hrs) + ' h' : 'Nothing left to approve') + '</button>' +
       '</div>' +
@@ -2329,7 +2724,7 @@
       '</div>' +
       (rest.length
         ? '<div class="rvp-sec rvp-sec-info"><div class="rvp-sec-h"><span class="rvp-sec-t">Other work this week</span>' +
-            '<span class="rvp-sec-n">' + fmtHours(restH) + ' h · for information, not approved by this</span></div>' +
+            '<span class="rvp-sec-n">' + fmtHours(restH) + ' h | for information, not approved by this</span></div>' +
             table(rest, true, footRow('Whole day, all sites', everything)) + '</div>'
         : '');
   }
@@ -2390,7 +2785,7 @@
     var leftH = rvSheets.reduce(function (n, x) {
       return n + rvLive(x).reduce(function (m, u) { return m + (Number(hoursOf(u.e)) || 0); }, 0);
     }, 0);
-    el('rv-all').textContent = left ? 'Approve all \u00b7 ' + fmtHours(leftH) + ' h' : 'Approve all';
+    el('rv-all').textContent = left ? 'Approve all ' + fmtHours(leftH) + ' h' : 'Approve all';
   }
 
   function rvAdvance() {
@@ -2404,17 +2799,32 @@
   /* What the bar says: entries first, because that is what is approved,
      then the days and people they come to. */
   function syncBar() {
-    var lbl = (state.mode !== 'period' || state.reviewing) ? 'Approve' : 'Review';
+    /* Крок перегляду є на обох видах. Підписати, не подивившись, з такої
+       таблиці не можна: там і чужі години, і розбіжності (Наталія,
+       15 грудня). Раніше Entries апрувив одразу. */
+    /* «Review & approve» на кнопці, що лише відкриває перегляд, читалось
+       як «апрувнути зараз». Апрув має свою кнопку — наступним кроком. */
     var sel = selected();
+    /* На кнопці — скільки саме підписуєш, щоб було видно, що вибрано
+       (Тетяна, 15 грудня). Якщо вибрано лише allowance — без годин. */
+    var selH = sel.reduce(function (n, u) { return n + (Number(hoursOf(u.e)) || 0); }, 0);
+    var lbl = state.reviewing ? 'Approve' + (selH ? ' ' + fmtHours(selH) + ' h' : '') : 'Review';
     el('sel-bar').classList.toggle('open', sel.length > 0);
     document.body.classList.toggle('has-picked', sel.length > 0);
     el('btn-new-task').disabled = sel.length > 0;
-    /* One name for what the button does next. On entries there is no
-       reading step, so it says Approve from the start. (R15, R21) */
+    /* Один напис — одна наступна дія. */
     el('sel-approve').firstChild
       ? el('sel-approve').firstChild.nodeValue = lbl
       : el('sel-approve').appendChild(document.createTextNode(lbl));
     el('sel-back').hidden = !state.reviewing;
+    /* Під час перегляду набір рядків не має змінюватись під руками:
+       ні інший вид, ні інший період. */
+    document.querySelectorAll('#modeswitch button').forEach(function (b) {
+      b.disabled = state.reviewing;
+    });
+    var dtr = document.querySelector('#date-dd .dd-trigger');
+    if (dtr) dtr.disabled = state.reviewing;
+    document.body.classList.toggle('locked', state.reviewing);
     if (!sel.length) return;
     var who = Object.create(null), dys = Object.create(null);
     sel.forEach(function (u) { who[u.worker] = 1; dys[u.worker + '§' + u.date] = 1; });
@@ -2423,9 +2833,9 @@
     var alw = allowTally(list);
     el('sel-n').textContent = sel.length + ' entr' + (sel.length === 1 ? 'y' : 'ies') + ' selected';
     el('sel-what').textContent =
-      nd + ' day' + (nd === 1 ? '' : 's') + ' · ' +
-      nw + ' worker' + (nw === 1 ? '' : 's') + ' · ' +
-      fmtHours(sumOf(list)) + ' h' + (alw ? ' · ' + alw : '');
+      nd + ' day' + (nd === 1 ? '' : 's') + ' | ' +
+      nw + ' worker' + (nw === 1 ? '' : 's') + ' | ' +
+      fmtHours(sumOf(list)) + ' h' + (alw ? ' | ' + alw : '');
   }
 
   /* ─── Render ──────────────────────────────────────────────────────── */
@@ -2445,7 +2855,7 @@
   function allowTip(list) {
     return (list || []).map(function (x) {
       return x.type === 'amount' ? x.name + ' (' + x.qty + ')' : x.name;
-    }).join(' · ');
+    }).join(' | ');
   }
   /* Three coins falling into an open hand. */
   var ICO_FLAG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
@@ -2458,11 +2868,87 @@
      right edge, and then one column no longer lines up with the next. */
   /* hand-coins, as the product draws it — the same mark My Timesheets
      uses, so a claim reads the same on either structure. */
-  var ICO_ALW = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    '<path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/>' +
-    '<path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/>' +
-    '<path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/></svg>';
+  /* Була «ручка» 14 px сірим — її не було видно і не читалось, що це.
+     Тепер це позначка зі значенням «extra»: плюс у заливці, 16 px. */
+  /* Плюс читався як «додати рядок», та ще й на червоному. Allowance —
+     це гроші поверх годин, тож купюра: ні з чим не плутається і не
+     кричить. (Тетяна, 15 грудня) */
+  var ICO_ALW = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
+    '<rect x="1.4" y="3.8" width="13.2" height="8.4" rx="1.6" stroke="currentColor" stroke-width="1.3"/>' +
+    '<circle cx="8" cy="8" r="1.9" stroke="currentColor" stroke-width="1.3"/>' +
+    '<path d="M4 8h0.01M12 8h0.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  /* ─── Матрьошка allowance (Наталія, 15 грудня) ──────────────────────
+     «От у тебе є випадаючий список, там, де Partly Approved. А можна таку
+     штуку додати ще до allowance… щоб ця штука теж відкривалася і щоб це
+     був окремий тоді чекбокс.» «…буде не головна виділятися, а буде в
+     головній два під дропдауна… Одна буде — це години, а друга буде
+     allowance. І по замовчуванню там будуть обидві вибрані, а можеш
+     вибрати тільки одну.» «Але щоб видно було, що вона підпорядковується
+     у цій строчці.»
+     Тому: той самий перемикач, що в заголовків груп (g-btn + каретка);
+     дві child-лінії, кожна з власним чекбоксом; галочка на головній
+     вмикає обидві; розкрита головна не підсвічується як вибрана — вибір
+     живе на дітях; підпорядкованість — відступом, як уся інша
+     вкладеність таблиці. Однаково на Period і на Entries: «головне, щоб
+     не було розбіжності загалом по UX-підходу в продукті». */
+  function alwOnly(e) {
+    return !e.isNew && (e.allowances || []).length > 0 && !(Number(e.hours) > 0);
+  }
+  function alwNames(set) {
+    var names = [];
+    set.forEach(function (x) {
+      (x.allowances || []).forEach(function (a) { if (names.indexOf(a.name) < 0) names.push(a.name); });
+    });
+    return names;
+  }
+  function alwCaret(key, open, inner) {
+    return '<button class="g-btn alw-btn" type="button" data-alwtog="' + Shell.esc(key) +
+      '" aria-expanded="' + (open ? 'true' : 'false') + '" data-tip="' +
+      (open ? 'Fold back into one line' : 'Hours and allowance, each with its own tick') + '">' +
+      CARET + '<span class="alw-btn-in">' + inner + '</span></button>';
+  }
+  function alwKidLabel(kind, set) {
+    if (kind === 'hrs') return '<span class="alw-lbl">Hours</span>';
+    var all = [];
+    set.forEach(function (x) { all = all.concat(x.allowances || []); });
+    return '<span class="alw-lbl" data-tip="Allowance &mdash; ' + Shell.esc(allowTip(all)) + '">' +
+      Shell.esc(alwNames(set).join(', ') || 'Allowance') +
+      '<span class="alw-ico">' + ICO_ALW + '</span></span>';
+  }
+  /* Allowance-лінія показує сам allowance, а не прочерк: у днях — значок
+     і кількість, якщо вона є. */
+  function alwDay(set, d) {
+    var key = iso(d), a = [];
+    set.forEach(function (x) { if (x.date === key) a = a.concat(x.allowances || []); });
+    var cls = 'col-day alw-day' + (key === iso(TODAY) ? ' tdy' : '');
+    if (!a.length) return '<td class="' + cls + '"><span class="alw-box"><span class="cell-empty">&mdash;</span></span></td>';
+    var q = 0;
+    a.forEach(function (x) { if (x.type === 'amount') q += Number(x.qty) || 0; });
+    return '<td class="' + cls + '" data-tip="' + Shell.esc(allowTip(a)) + '">' +
+      '<span class="alw-box"><span class="alw-val"><span class="alw-ico">' + ICO_ALW + '</span>' +
+      (q ? '<span>' + fmtHours(q) + '</span>' : '') + '</span></span></td>';
+  }
+  var ALW_RANK = { Draft: 0, Open: 0, Revised: 1, Submitted: 2, Approved: 3, Finalised: 3 };
+  /* Статус головного рядка — того, хто з двох відстає: саме він каже,
+     що ще лишилось. */
+  function laggard(set) {
+    return set.slice().sort(function (x, y) {
+      return (ALW_RANK[entryState(x)] || 0) - (ALW_RANK[entryState(y)] || 0);
+    })[0];
+  }
+
+  /* Period, головний рядок: значок allowance і в Total — щоб було видно,
+     що в таски є allowance, не проглядаючи всі дні (Тетяна, 15 грудня).
+     Перед цифрою, щоб цифри в колонці лишались вирівняні праворуч. */
+  function totAlw(group) {
+    var a = [];
+    days().forEach(function (d) {
+      var k = iso(d);
+      group.forEach(function (x) { if (x.date === k) a = a.concat(cellOf(x, k).a || []); });
+    });
+    if (!a.length) return '';
+    return '<span class="alw-mark tot-alw" data-tip="Allowance &mdash; ' + Shell.esc(allowTip(a)) + '">' + ICO_ALW + '</span>';
+  }
   function alwMark(c) {
     if (!c.a || !c.a.length) return '';
     return '<span class="alw-mark" data-tip="Allowance &mdash; ' + Shell.esc(allowTip(c.a)) + '">' + ICO_ALW + '</span>';
@@ -2564,7 +3050,7 @@
     if (site) rest.push('<b class="tn-sitex">' + Shell.highlight(site, state.q) + '</b>');
     if (parts.length > 1) rest.push(Shell.highlight(parts.slice(1).join(' | '), state.q));
     return '<span class="tname"><span class="tn-code">' + Shell.highlight(parts[0], state.q) + '</span>' +
-      (rest.length ? '<span class="tn-rest">' + rest.join(' · ') + '</span>' : '') +
+      (rest.length ? '<span class="tn-rest">' + rest.join(' | ') + '</span>' : '') +
       '</span>';
   }
 
@@ -2576,7 +3062,10 @@
     var k = cellKey(e, isoDate), d = isoDate || e.date;
     var c = cellOf(e, isoDate), v = Number(c.h) || 0;
     var owns = !isoDate || e.date === isoDate;
-    var lock = owns && !e.isNew && isLocked(e);
+    /* Чужий рядок — інший воркспейс, інший супервайзер: його тільки
+       читають. Жодна комірка, навіть порожній день, не відкривається. */
+    var alien = foreign(e);
+    var lock = alien || (owns && !e.isNew && isLocked(e));
     var bad = cellErr[k], fly = inFlight[k];
     var td = base + (lock ? ' shut' : '') + (fly && fly.slow ? ' c-load' : '') +
       (justSaved[k] ? ' c-saved' : '') + (bad ? ' c-cap' : '');
@@ -2588,6 +3077,10 @@
       return '<td class="' + td + '"><input class="hr-cell' + (over ? ' over' : '') +
         '" type="text" inputmode="decimal" autocomplete="off" placeholder="&ndash;" data-ck="' +
         Shell.esc(k) + '" value="' + (v > 0 ? fmtHours(v) : '') + '" /></td>';
+    }
+    if (alien) {
+      return '<td class="' + td + '" data-tip="Booked in another workspace \u2014 read only">' +
+        '<span class="hr-view locked"><span class="cnum">' + fig + '</span>' + marks + '</span></td>';
     }
     if (lock) {
       return '<td class="' + td + '" data-tip="' + entryState(e) + ' — hours can no longer be changed">' +
@@ -2601,7 +3094,8 @@
     var st = '', stTip = '';
     if (state.mode === 'period' && owns && !e.isNew && v > 0) {
       var es = entryState(e);
-      st = '<span class="cm-st">' + stMark(es === 'Submitted' ? 'Submitted' : 'Draft') + '</span>';
+      /* Позначка лише на тому, що чекає підпису; Open — без позначки. */
+      st = es === 'Submitted' ? '<span class="cm-st">' + stMark('Submitted') + '</span>' : '';
       stTip = es === 'Submitted' ? 'Submitted — ready to approve' : 'Open — not submitted yet';
     }
     var tipTxt = bad ? bad.msg : stTip;
@@ -2781,11 +3275,12 @@
   function hrInput(e, isoDate) {
     var c = cellOf(e, isoDate), k = cellKey(e, isoDate);
     var changed = draft && k in draft;
-    var st = statusOf(e), lock = isLocked(e);
+    var st = statusOf(e), lock = isLocked(e) || foreign(e);
     var dayOver = overKey === k && workerDayTotal(e.worker, isoDate || e.date) > DAY_CAP;
     return '<button class="hr-cell' + (changed ? ' changed' : '') + (lock ? ' locked' : '') +
       (dayOver ? ' over' : '') +
-      '" type="button" data-cell="' + k + '"' + (lock ? ' disabled data-tip="' + entryState(e) + ' — hours can no longer be changed"' : '') + '>' +
+      '" type="button" data-cell="' + k + '"' + (lock ? ' disabled data-tip="' + (foreign(e)
+        ? 'Booked in another workspace \u2014 read only' : entryState(e) + ' — hours can no longer be changed') + '"' : '') + '>' +
       alwMark(c) +
       (st.icon && !(state.mode === 'period' && dayHasStatus())
         ? '<span class="hr-st st-' + String(e.status).toLowerCase() + '">' + st.icon + '</span>' : '') +
@@ -2847,6 +3342,18 @@
     }
     if (f.k === 'status') return statusChip(entryState(e));
     if (e.isNew && f.k === 'task') return taskBtn(e);
+    /* An allowance is booked against work already on the table, so its
+       line repeats that work's task and shows a dash where the hours
+       would be. Read down the column, the two lines are identical and
+       the one thing that tells them apart sits in a column that is
+       usually scrolled off. So the line says what it is, here. */
+    if (f.k === 'task' && !e.isNew && e.hours === '' && (e.allowances || []).length)
+      /* Рядок allowance без рядка годин поруч (тоді матрьошки немає): назва
+         зі значком і робота, до якої він належить. Дропдаун-«вибір типу»,
+         що тут був, — вигадка, на ревʼю його не було. */
+      return '<span class="alw-line"><span class="alw-ico">' + ICO_ALW + '</span>' +
+        '<span class="alw-of">' + Shell.esc(allowTip(e.allowances)) + '</span></span>' +
+        '<span class="alw-against">against ' + Shell.esc(rvCode(e)) + '</span>';
     if (f.k === 'task') return e.task ? taskName(e.task) : '<span class="cell-empty">&mdash;</span>';
     if (isPick(e, f.k)) return pickCell(e, f);
     var v = f.get(e);
@@ -2897,6 +3404,7 @@
     return g.some(function (k) { return !e[k]; });
   }
 
+  var DAY_W = 72;
   function renderPeriod(list, lead, ds) {
     var cols = lead.concat([field('task')]);
     var offs = [], off = PICK_W;
@@ -2905,8 +3413,10 @@
 
     el('grid-cols').innerHTML = '<col style="width:' + PICK_W + 'px" />' +
       cols.map(function (c) { return '<col style="width:' + c.w + 'px" />'; }).join('') +
-      ds.map(function () { return '<col style="width:92px" />'; }).join('') + '<col style="width:92px" />' +
-      '<col style="width:96px" />';
+      /* Тиждень і Total влазять на 1440 без горизонтального скролу:
+         субота й неділя більше не ховаються під замороженим Total. */
+      ds.map(function () { return '<col style="width:' + DAY_W + 'px" />'; }).join('') + '<col style="width:84px" />' +
+      '<col style="width:80px" />';
 
     var overSet = badDays();
     el('grid-head').innerHTML = '<tr>' +
@@ -2921,7 +3431,7 @@
         /* The column's own figure is a column's figure — on a supervisor's
            screen it adds up several people and is meant to be large. What
            is marked is a person's day going over, whoever that person is. */
-        var tot = dayTotal(list, k);
+        var tot = dayTotal(counted(list), k);
         var over = overSet.some(function (b) { return b.date === k; });
         var st = dayHasStatus() ? dayStatus(list, k) : '';
         var hit = overSet.filter(function (b) { return b.date === k; })[0];
@@ -2932,17 +3442,17 @@
         return '<th class="col-day' + (t ? ' tdy' : '') + '"' +
           (tip ? ' data-tip="' + Shell.esc(tip) + '"' : '') + '>' +
           '<span class="day-head' + (t ? ' is-today' : '') + '">' +
-          '<span class="dnum">' + DOW[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + '</span>' +
+          '<span class="dnum">' + DOW[d.getDay()] + ' ' + d.getDate() + '</span>' +
           '<span class="dtot' + (over ? ' over' : '') + '">' + (st ? stMark(st) : '') +
           (tot > 0 ? fmtHours(tot) + ' h' : '<span class="cell-empty">&mdash;</span>') +
           '</span></span></th>';
       }).join('') +
       '<th class="num col-hrs" data-w="hours"><span class="day-head">' +
-        '<span class="dnum">Total</span><span class="dtot">' + fmtHours(sumOf(list)) + ' h</span>' +
+        '<span class="dnum">Total</span><span class="dtot">' + fmtHours(sumOf(counted(list))) + ' h</span>' +
       '</span>' + Shell.colGrip() + '</th>' +
       '<th class="col-act"></th></tr>';
 
-    el('grid').style.minWidth = (off + ds.length * 92 + 92 + 96) + 'px';
+    el('grid').style.minWidth = (off + ds.length * DAY_W + 84 + 80) + 'px';
 
     var out = [], shown = 0, openKeys = [];
 
@@ -2959,35 +3469,21 @@
     /* One task on one day. An allowance is claimed on a line of its own
        with no hours, so the figure is the line that carries hours and the
        claims of every line that day hang off it. */
+    var noAlwInDays = false;
     function dayCell(group, d) {
       var key = iso(d);
       var on = group.filter(function (e) { return e.date === key; });
       var host = on.filter(function (e) { return e.hours !== '' && e.hours != null; })[0] || on[0] || null;
       var alw = [];
       on.forEach(function (e) { alw = alw.concat(e.allowances || []); });
-      /* Entries lets the hours and the allowance be approved apart, so a
-         day here can be half settled. The cell has to say so, or Period
-         quietly contradicts the view next door. (R20, 15 Dec) */
-      var part = on.length > 1 &&
-        on.some(function (e) { return isClosed(e); }) &&
-        on.some(function (e) { return !isClosed(e); });
-      var cls = 'col-day' + (key === iso(TODAY) ? ' tdy' : '') + (part ? ' part-appr' : '');
-      var td = cellTd(host || group[0], key, cls, host ? alw : null);
-      if (!part) return td;
-      var doneH = 0, openH = 0;
-      on.forEach(function (e) {
-        var h = Number(hoursOf(e, key)) || 0;
-        if (isClosed(e)) doneH += h; else openH += h;
-      });
-      var doneA = on.filter(function (e) { return isClosed(e) && (e.allowances || []).length; }).length;
-      var note = '<span class="part-note" data-tip="' + Shell.esc(
-          'Part of this day is already approved on Entries: ' +
-          (doneH ? fmtHours(doneH) + ' h' : '') +
-          (doneH && doneA ? ' and ' : '') +
-          (doneA ? doneA + ' allowance' + (doneA === 1 ? '' : 's') : '') +
-          '. Still waiting: ' + (openH ? fmtHours(openH) + ' h' : 'the allowance') + '.'
-        ) + '">part</span>';
-      return td.replace('</td>', note + '</td>');
+      /* Позначки «part» тут немає: смужка і підпис у комірці — це те,
+         чого на ревʼю не узгоджували, а в комірці на 92 px вони додавали
+         третій знак поверх цифри та іконок. (Тетяна, 15 грудня) */
+      var cls = 'col-day' + (key === iso(TODAY) ? ' tdy' : '');
+      /* Головна матрьошки: allowance уже сказано в Total, дні — на
+         allowance-лінії. В комірці дня значок вдруге не повторюємо. */
+      if (noAlwInDays) alw = null;
+      return cellTd(host || group[0], key, cls, host ? alw : null);
     }
 
     function taskRow(group) {
@@ -3001,18 +3497,65 @@
       var isJust = group.some(function (x) { return x.id === justAdded; });
       var total = ds.reduce(function (n, d) {
         var h = 0;
-        group.forEach(function (x) { if (x.date === iso(d)) h += Number(hoursOf(x, iso(d))) || 0; });
+        rowSet(group).forEach(function (x) { if (x.date === iso(d)) h += Number(hoursOf(x, iso(d))) || 0; });
         return n + h;
       }, 0);
+      /* ─── Години і allowance можна апрувити нарізно ─────────────────
+         На Entries це вже два різні рядки. Тут вони падали в один, і
+         апрувити їх окремо було неможливо. Тому під рядком відкриваються
+         два child-рядки — Hours і Allowance, обидва вибрані за
+         замовчуванням, можна зняти один (Наталія, 15 грудня). */
+      var hrsSet = group.filter(function (x) {
+        return !x.isNew && Number(hoursOf(x)) > 0;
+      });
+      var alwSet = group.filter(function (x) {
+        return !x.isNew && (x.allowances || []).length && !(Number(hoursOf(x)) > 0);
+      });
+      /* Чужий рядок не ділиться: апрувити його не можна ні цілим, ні
+         половинами, а каретка обіцяла б саме це. */
+      var splittable = hrsSet.length && alwSet.length &&
+        !group.some(function (x) { return foreign(x); });
+      var splitKey = taskKey(e);
+      var openSplit = splittable && !!alwSplit[splitKey];
+
+      function childRow(label, set, kind) {
+        return '<tr data-grp="' + Shell.esc(set.map(function (x) { return x.id; }).join(',')) +
+            '" class="alw-child' + (allClosed(set) ? ' appr' : '') +
+            (set.some(function (x) { return picked[keyOf(x)]; }) ? ' picked' : '') + '">' +
+          (allClosed(set) ? closedCell(set) : pickCellFor(set)) +
+          cols.map(function (c, i) {
+            return '<td class="col-lead' + (i === cols.length - 1 ? ' last' : '') +
+              '" data-k="' + (i === cols.length - 1 ? 'task' : (cols[i] ? cols[i].k : '')) +
+              '" style="left:' + offs[i] + 'px">' +
+              (i === cols.length - 1 ? alwKidLabel(kind, set) : '') + '</td>';
+          }).join('') +
+          ds.map(function (d) { return kind === 'alw' ? alwDay(set, d) : dayCell(set, d); }).join('') +
+          '<td class="num col-hrs">' + (kind === 'hrs'
+            ? fmtHours(ds.reduce(function (n, d) {
+                var h = 0;
+                rowSet(set).forEach(function (x) { if (x.date === iso(d)) h += Number(hoursOf(x, iso(d))) || 0; });
+                return n + h;
+              }, 0))
+            : '<span class="cell-empty">\u2014</span>') + '</td>' +
+          '<td class="col-act"></td></tr>';
+      }
+
       /* On this page a task row is its own set of entries, so its tick
          picks exactly those — nothing of the worker's other tasks. */
-      return '<tr data-eid="' + Shell.esc(e.id) + '" data-grp="' +
+      return (function (main) {
+        if (!openSplit) return main;
+        return main + childRow('Hours', hrsSet, 'hrs') +
+                      childRow('Allowance', alwSet, 'alw');
+      })('<tr data-eid="' + Shell.esc(e.id) + '" data-grp="' +
           Shell.esc(group.map(function (x) { return x.id; }).join(',')) + '" class="' +
           (fresh ? 'new-row' : '') + (isJust ? ' just-added' : '') +
           (allClosed(group) ? ' appr' : '') +
+          (splittable ? ' alw-parent' + (openSplit ? '' : ' collapsed') : '') +
           /* A task row reads as picked when its own entries are, so the
-             review can open underneath it the way it does on entries. */
-          (!fresh && !allClosed(group) && group.some(function (x) {
+             review can open underneath it the way it does on entries.
+             Розкрита матрьошка — виняток: «не головна виділятися»,
+             вибране видно на дітях. */
+          (!fresh && !openSplit && !allClosed(group) && group.some(function (x) {
             return picked[keyOf(x)];
           }) ? ' picked' : '') + '">' +
         (fresh ? '<td class="col-pick"></td>' : pickCellFor(group)) +
@@ -3024,18 +3567,85 @@
             /* The site under the task: a worker can have the same work
                order on two sites, and the rows told apart by nothing else. */
             html = fresh ? taskBtn(fresh) : taskName(e.task, e.site);
+            if (!fresh && splittable) html = alwCaret(splitKey, openSplit, html);
           } else if (fresh && isPick(fresh, c.k)) {
             html = pickCell(fresh, c);
           }
           return '<td class="col-lead' + (i === cols.length - 1 ? ' last' : '') +
+            '" data-k="' + (i === cols.length - 1 ? 'task' : (cols[i] ? cols[i].k : '')) +
             '" style="left:' + offs[i] + 'px">' + html + '</td>';
         }).join('') +
+        (noAlwInDays = !fresh && splittable, '') +
         ds.map(function (d) { return dayCell(group, d); }).join('') +
-        '<td class="num col-hrs">' + fmtHours(total) + '</td>' + actCell(fresh || e, null, fresh ? null : group) + '</tr>';
+        (noAlwInDays = false, '') +
+        '<td class="num col-hrs">' + totAlw(group) + fmtHours(total) + '</td>' + actCell(fresh || e, null, fresh ? null : group) + '</tr>');
+    }
+
+    /* Що варто сказати про воркера одним рядком вище таблиці його
+       тасок: довгий день по всіх сайтах, години в іншого супервайзера.
+       «Замало годин» не беремо — норми в даних немає, а вигадувати її
+       тут не можна (Наталія пропонувала, 15 грудня). */
+    var WD_S = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    function dayLabelShort(isoDate) {
+      var d = fromIso(isoDate);
+      return WD_S[d.getDay()];
+    }
+    /* Наталія, 15 грудня: рядок має бути не змістом, а приводом
+       подивитись — «якийсь хайлайт, що там pay attention, у неї там йде
+       overlap, або this worker doesn't have enough hours… І після цього
+       йде загальна кількість годин». Тому спершу привід, потім сума, і
+       тільки коли привід є. Формулювання — її ж: «8 годин тут і ще 4 на
+       інший воркспейс, виглядає забагато. Перевір, чи немає помилки.» */
+    function workerNote(rows) {
+      if ((groups()[0] || '') !== 'worker') return [];
+      var who = rows[0] && rows[0].worker;
+      if (!who) return [];
+      /* Дні — усі дні періоду, а не лише видимі рядки: тогл «All hours»
+         міняє, що видно, а не що правда (спека, §4). */
+      var bits = [], over = [], long = [], week = 0;
+      ds.map(iso).forEach(function (d) {
+        var L = dayLoad(who, d), mine = L.mine, ext = L.ext;
+        week += mine + ext;
+        /* Висновок, а не розкладка: цифри по днях супервайзер побачить у
+           таблиці (Тетяна, 15 грудня: «over 20 hours on Monday, в скобочках
+           2 workspaces»). */
+        if ((ext && mine) || mine + ext > LONG_DAY) {
+          over.push({ t: mine + ext, s: fmtHours(mine + ext) + ' h on ' + dayLabelShort(d) +
+            (ext && mine ? ' (2 workspaces)' : '') });
+        }
+      });
+      /* Прапорець «менше норми» вимкнено: норми в даних немає, WEEK_NORM —
+         заглушка, а хайлайт каже тільки факти. Повернеться з правилом від
+         Стейна. */
+      /* Порядок — за тим, що важче пропустити: спершу перетин з чужим
+         воркспейсом, потім довгий день, норма останньою. Два приводи
+         максимум: п'ять речень поспіль читаються як абзац, а не як
+         хайлайт, і рядок знову стає фоном. */
+      /* Одне речення на привід, і в кожному — що зробити (Тетяна, 15
+         грудня: «щоб чіткіше було понятно, що від тебе хочуть»). Днів
+         у реченні не більше двох, решта — «+N more». */
+      over.sort(function (a, b) { return b.t - a.t; });
+      if (over.length) bits.push(over.slice(0, 2).map(function (x) { return x.s; }).join(', ') +
+        (over.length > 2 ? ' +' + (over.length - 2) + ' more' : ''));
+      bits.week = week;
+      return bits;
+    }
+
+    /* Висновок по воркеру живе окремим рядком на всю ширину, а не
+       позначкою у вузькій комірці: там він обрізався, а в підказці його
+       ніхто не відкривав. Рядок читається перш ніж дивитись на цифри —
+       він і каже, чи є на що дивитись. (Тетяна, 15 грудня) */
+    function summaryRow(node, span) {
+      var bits = workerNote(node.rows);
+      /* Без приводу рядка немає. Рядок під кожним воркером, який у
+         більшості випадків каже «все нормально», перестають читати —
+         і тоді він не спрацьовує там, де справді треба. */
+      if (!bits.length) return '';
+      return sumRowHtml(span, bits.join(' '), fmtHours(bits.week) + ' h this week');
     }
 
     function headRow(node, depth, key, open) {
-      var total = sumOf(node.rows);
+      var total = sumOf(counted(node.rows));
       return '<tr class="g-row d' + depth + (open ? '' : ' collapsed') +
           (allClosed(node.rows) ? ' appr' : '') + '"' +
           (depth === 1 ? ' data-key="' + Shell.esc(key) + '"' : '') + '>' +
@@ -3043,13 +3653,15 @@
         cols.map(function (c, i) {
           var html = '';
           if (i === depth - 1) {
-            var name = '<span class="g-stack"><span class="g-name">' + Shell.highlight(String(node.name), state.q) +
-              '</span>' + rollChip(node.rows, depth, node.name) + '</span>';
+            var name = '<span class="g-stack"><span class="g-top"><span class="g-name">' +
+              Shell.highlight(String(node.name), state.q) + '</span>' +
+              '</span>' +
+              rollChip(node.rows, depth, node.name) + '</span>';
             html = depth === 1 ? '<button class="g-btn" type="button">' + CARET + name + '</button>' : name;
           } else if (i > depth - 1 && i < lead.length) {
             html = '<span class="g-tally-in">' + tally(node.rows, cols[i]) + '</span>';
           } else if (i === cols.length - 1) {
-            html = '<span class="g-tally-in">' + tally(node.rows, field('task')) + '</span>';
+            html = '<span class="g-tally-in">' + tally(counted(node.rows), field('task')) + '</span>';
           }
           return '<td class="col-lead' + (i === cols.length - 1 ? ' last' : '') +
             '" style="left:' + offs[i] + 'px">' + html + '</td>';
@@ -3058,7 +3670,7 @@
           var k = iso(d), h = 0, any = 0, shut = 0;
           node.rows.forEach(function (x) {
             if (x.date !== k) return;
-            h += Number(hoursOf(x, k)) || 0;
+            if (!state.reviewing || picked[keyOf(x)] === true) h += Number(hoursOf(x, k)) || 0;
             if (!x.isNew) { any++; if (isClosed(x)) shut++; }
           });
           /* One padlock on the summary says the whole day is closed for
@@ -3080,6 +3692,9 @@
         var open = !top || collapsed[key] !== true;
         if (top) openKeys.push(key);
         out.push(headRow(node, depth, key, open));
+        if (depth === 1 && open && (groups()[0] || '') === 'worker') {
+          out.push(summaryRow(node, cols.length + ds.length + 3));
+        }
         var here = pinsAt(key);
         if (!open) return;
         here.forEach(function (e) { out.push(taskRow([e])); });
@@ -3112,6 +3727,13 @@
     return { shown: shown, openKeys: openKeys };
   }
 
+  /* Поки що аїшка: висновок пише система, не супервайзер. */
+  var ICO_AI = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
+    '<path d="M8 1.8l1.5 3.9 3.9 1.5-3.9 1.5L8 12.6 6.5 8.7 2.6 7.2l3.9-1.5L8 1.8z" ' +
+    'stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>' +
+    '<path d="M12.6 11.2l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5.5-1.4z" ' +
+    'fill="currentColor"/></svg>';
+
   var ICO_BIN = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.2a1 1 0 001 .8h4.8a1 1 0 001-.8l.6-8.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.6 7v4M9.4 7v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
   var ICO_DUP = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><rect x="5.6" y="5.6" width="7.9" height="7.9" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M10.4 3.4H4a1.6 1.6 0 00-1.6 1.6v6.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
   var ICO_PLUS = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M8 3.5v9M3.5 8h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
@@ -3128,11 +3750,17 @@
     var what = state.mode === 'period' ? 'this task' : 'this entry';
     return '<button class="row-act row-drop" type="button" data-del="' +
       group.map(function (x) { return x.id; }).join(',') + '" aria-label="Delete ' + what + '"' +
-      (shut ? ' data-tip="Has approved hours — cannot be deleted" disabled'
+      (shut ? ' data-tip="Has approved or finalised hours — can\u2019t be deleted" disabled'
             : ' data-tip="Delete ' + what + '"' + off) + '>' + ICO_BIN + '</button>';
   }
 
   function actCell(e, addKey, group) {
+    /* У перегляді рядок тільки читають і підписують. Дублювати,
+       видаляти чи дописувати тут нічого — колонку лишаємо порожньою,
+       щоб у неї став значок деталей. */
+    if (state.reviewing) return '<td class="col-act"></td>';
+    /* Чужий рядок не дублюють і не видаляють — він не твій. */
+    if (e && !e.isNew && (group || [e]).every(foreign)) return '<td class="col-act"></td>';
     var out = '';
     /* While something is picked, approving is the one thing to do — every
        other button on the page steps back, these with them. */
@@ -3141,6 +3769,9 @@
       out = '<button class="row-act row-drop" type="button" data-drop="' + e.id +
         '" aria-label="Remove this row" data-tip="Remove this row"' + off + '>' + ICO_BIN + '</button>';
     } else if (e) {
+      /* Закрите (Approved, Finalised) не видаляють: кошик лишається на
+         місці, але явно вимкнений — і коли закрита лише частина рядка
+         (Тетяна, 15 грудня). */
       out = '<span class="row-acts"><button class="row-act" type="button" data-dup="' + e.id +
         '" aria-label="Duplicate this row" data-tip="Duplicate this row"' + off + '>' + ICO_DUP + '</button>' +
         delBtn(group || [e], off) + '</span>';
@@ -3152,10 +3783,19 @@
   }
 
   function render() {
+    /* Зняли всі галочки в review — підписувати нічого, повертаємось у
+       звичайний вигляд, а не лишаємо порожню таблицю (Тетяна, 15 грудня).
+       Так само для Clear, галочки в шапці й групі, і окремого рядка. */
+    if (state.reviewing && !selected().length) {
+      rvOpen = Object.create(null);
+      state.reviewing = false;
+      document.body.classList.remove('reviewing');
+    }
     var lead = leadCols(), rest = restCols(), cols = lead.concat(rest);
     var g = groups(), list = rows();
 
     document.body.classList.toggle('editing', state.editing);
+    document.body.classList.toggle('mode-period', state.mode === 'period');
     pickSets = [];
 
     if (state.mode === 'period') {
@@ -3191,6 +3831,7 @@
 
     function leadCell(i, html) {
       return '<td class="col-lead' + (i === lead.length - 1 ? ' last' : '') +
+        '" data-k="' + (lead[i] ? lead[i].k : '') +
         '" style="left:' + offsets[i] + 'px">' + (html || '') + '</td>';
     }
 
@@ -3216,14 +3857,105 @@
           if (c.k === 'hours') return cellTd(e, undefined, 'col-hrs col-edit');
           var cls = (c.num ? 'num' : '');
           var tip = c.k === 'task' ? ' data-tip="' + Shell.esc(c.label + ' — ' + c.get(e)) + '"' : '';
-          return '<td class="' + cls + '"' + tip + '>' + cellHtml(e, c) + '</td>';
+          return '<td class="' + cls + '" data-k="' + c.k + '"' + tip + '>' + cellHtml(e, c) + '</td>';
         }).join('') + actCell(e) +
       '</tr>';
     }
 
+    /* ─── Матрьошка на Entries ──────────────────────────────────────
+       Рядок годин і рядок allowance тієї ж таски того ж дня зводяться в
+       один головний рядок з тим самим перемикачем, що на Period. Згорнутий
+       він читається як раніше одна строчка — «цифра і поруч іконка»;
+       розкритий — дві лінії, кожна зі своєю галочкою. Чужий воркспейс не
+       ділиться: апрувити його не можна ні цілим, ні половинами. */
+    function sameLine(h, a) {
+      return h.worker === a.worker && h.date === a.date && h.task === a.task &&
+        h.site === a.site && h.sup === a.sup;
+    }
+    function pairUp(rows) {
+      var used = Object.create(null), res = [];
+      rows.forEach(function (e) {
+        if (used[e.id]) return;
+        if (alwOnly(e)) {
+          var host = rows.filter(function (h) {
+            return !used[h.id] && !h.isNew && Number(h.hours) > 0 && sameLine(h, e) && !foreign(h);
+          })[0];
+          if (host) return;                       // його забере рядок годин
+          used[e.id] = 1; res.push({ e: e }); return;
+        }
+        var al = (!e.isNew && !foreign(e) && Number(e.hours) > 0)
+          ? rows.filter(function (a) { return !used[a.id] && alwOnly(a) && sameLine(e, a); }) : [];
+        used[e.id] = 1;
+        if (!al.length) { res.push({ e: e }); return; }
+        al.forEach(function (a) { used[a.id] = 1; });
+        res.push({ h: e, a: al });
+      });
+      return res;
+    }
+    function kidRow(x, kind) {
+      var done = isClosed(x);
+      return '<tr data-eid="' + Shell.esc(x.id) + '" class="alw-child' + (done ? ' appr' : '') +
+          (!done && picked[keyOf(x)] ? ' picked' : '') + '">' +
+        (done ? closedCell([x]) : pickCellFor([x])) +
+        lead.map(function (c, i) { return leadCell(i, ''); }).join('') +
+        rest.map(function (c) {
+          if (c.k === 'task') return '<td class="alw-kid-task" data-k="task">' + alwKidLabel(kind, [x]) + '</td>';
+          if (c.k === 'status') return '<td data-k="status">' + statusChip(entryState(x)) + '</td>';
+          if (c.k === 'hours') return kind === 'hrs' ? cellTd(x, undefined, 'col-hrs col-edit')
+            : '<td class="num col-hrs" data-k="hours"><span class="cell-empty">&mdash;</span></td>';
+          if (c.k === 'allow') return '<td data-k="allow">' + (kind === 'alw' ? allowHtml(x) : '') + '</td>';
+          return '<td data-k="' + c.k + '"></td>';
+        }).join('') + '<td class="col-act"></td></tr>';
+    }
+    function pairRows(p) {
+      if (p.e) return [entryRow(p.e)];
+      var h = p.h, as = p.a, set = [h].concat(as);
+      var key = 'E\u00a7' + h.id, open = !!alwSplit[key];
+      shown += set.length;
+      var done = allClosed(set);
+      var anyPick = set.some(function (x) { return picked[keyOf(x)]; });
+      var allA = [];
+      as.forEach(function (a) { allA = allA.concat(a.allowances || []); });
+      var res = ['<tr data-eid="' + Shell.esc(h.id) + '" data-grp="' +
+          Shell.esc(set.map(function (x) { return x.id; }).join(',')) +
+          '" class="alw-parent' + (open ? '' : ' collapsed') + (done ? ' appr' : '') +
+          (!done && !open && anyPick ? ' picked' : '') + '">' +
+        (done ? closedCell(set) : pickCellFor(set)) +
+        lead.map(function (c, i) { return leadCell(i, ''); }).join('') +
+        rest.map(function (c) {
+          if (c.k === 'hours') return cellTd(h, undefined, 'col-hrs col-edit', allA);
+          if (c.k === 'task') return '<td data-k="task">' + alwCaret(key, open, cellHtml(h, c)) + '</td>';
+          if (c.k === 'status') return '<td data-k="status">' + statusChip(entryState(laggard(set))) + '</td>';
+          if (c.k === 'allow') return '<td data-k="allow">' + allowHtml({ allowances: allA }) + '</td>';
+          return '<td class="' + (c.num ? 'num' : '') + '" data-k="' + c.k + '">' + cellHtml(h, c) + '</td>';
+        }).join('') + actCell(h, null, set) + '</tr>'];
+      if (open) {
+        res.push(kidRow(h, 'hrs'));
+        as.forEach(function (a) { res.push(kidRow(a, 'alw')); });
+      }
+      return res;
+    }
+
+    function entriesNote(node, span) {
+      var g = groups()[0] || '', seen = Object.create(null), hit = [];
+      node.rows.forEach(function (e) {
+        if (e.isNew) return;
+        var k = e.worker + '|' + e.date;
+        if (seen[k]) return;
+        seen[k] = 1;
+        var L = dayLoad(e.worker, e.date);
+        if (!L.flag || !L.mine) return;
+        var two = L.two ? ' (2 workspaces)' : '';
+        if (g === 'date') hit.push({ t: L.t, s: e.worker + ' ' + fmtHours(L.t) + ' h' + two });
+        else if (g === 'worker') hit.push({ t: L.t, s: fmtHours(L.t) + ' h on ' + WD_SHORT(e.date) + two });
+      });
+      return hit.length ? sumRowHtml(span, topTwo(hit)) : '';
+    }
+
     /* What a heading row says in a column it is not the heading for. */
     function rollup(c, rows) {
-      if (c.k === 'hours') return '<td class="num col-hrs">' + fmtHours(sumOf(rows)) + '</td>';
+      if (c.k === 'hours') return '<td class="num col-hrs">' +
+        (state.reviewing && !rows.length ? '<span class="cell-empty">&mdash;</span>' : fmtHours(sumOf(rows))) + '</td>';
       if (c.k === 'allow') return '<td class="g-tally">' + allowTally(rows) + '</td>';
       if (COUNTABLE[c.k]) return '<td class="g-tally">' + tally(rows, c) + '</td>';
       return '<td></td>';
@@ -3250,17 +3982,24 @@
                 '</span>' + rollChip(node.rows, depth, node.name) + '</span>';
               return leadCell(i, top ? '<button class="g-btn" type="button">' + CARET + name + '</button>' : name);
             }
-            /* A field grouped below this one: how many are coming. */
-            return leadCell(i, '<span class="g-tally-in">' + tally(node.rows, c) + '</span>');
+            /* Лише кількість тасок — як на Period. «5 workers · 3 statuses ·
+               2 sites» на кожній групі нічого не давали для рішення. */
+            return leadCell(i, c.k === 'task' ? '<span class="g-tally-in">' + tally(counted(node.rows), c) + '</span>' : '');
           }).join('') +
-          rest.map(function (c) { return rollup(c, node.rows); }).join('') + actCell(null, key) +
+          rest.map(function (c) { return c.k === 'hours' ? rollup(c, counted(node.rows)) : '<td></td>'; }).join('') + actCell(null, key) +
         '</tr>');
+
+        /* Pay attention і на Entries (Тетяна, 15 грудня): апрувити можна
+           й звідси, тож перетин з іншим воркспейсом чи довгий день мають
+           бути видні тут теж. Згруповано по дню — хто з воркерів цього дня;
+           по воркеру — які дні, як на Period. */
+        if (top && open) out.push(entriesNote(node, 1 + lead.length + rest.length + 1));
 
         var here = pinsAt(key);
         if (!open) return;
         here.forEach(function (e) { out.push(entryRow(e)); });
         if (node.kids) walk(node.kids, depth + 1, key);
-        else node.rows.forEach(function (e) { out.push(entryRow(e)); });
+        else pairUp(node.rows).forEach(function (p) { out.push.apply(out, pairRows(p)); });
       });
     }
 
@@ -3274,7 +4013,7 @@
     }
     var fresh = list.filter(function (e) { return !(e.id in pinnedAt) && isLoose(e); });
     var settled = list.filter(function (e) { return !(e.id in pinnedAt) && !isLoose(e); });
-    if (!g.length) settled.forEach(function (e) { out.push(entryRow(e)); });
+    if (!g.length) pairUp(settled).forEach(function (p) { out.push.apply(out, pairRows(p)); });
     else walk(nest(settled, g), 1, '');
     var head = [];
     pins.forEach(function (e) { if (!placed[e.id]) head.push(entryRow(e)); });
@@ -3294,9 +4033,12 @@
     el('grid-note').textContent = state.tab === 'mine'
       ? 'Your own entries. Hours are saved against the day you book them to.'
       : 'Every entry the filters let through, whoever booked it.';
-    el('grid-count').textContent = 'Displaying ' + shown + ' ' +
-      (state.mode === 'period' ? 'task' + (shown === 1 ? '' : 's') : 'entr' + (shown === 1 ? 'y' : 'ies')) +
-      ' \u00b7 ' + fmtHours(sumOf(list)) + ' h';
+    var sign = counted(list);
+    el('grid-count').textContent = state.reviewing
+      ? 'Approving ' + sign.length + ' entr' + (sign.length === 1 ? 'y' : 'ies') + ' | ' + fmtHours(sumOf(sign)) + ' h'
+      : 'Displaying ' + shown + ' ' +
+        (state.mode === 'period' ? 'task' + (shown === 1 ? '' : 's') : 'entr' + (shown === 1 ? 'y' : 'ies')) +
+        ' | ' + fmtHours(sumOf(list)) + ' h';
 
     el('btn-collapse').hidden = !openKeys.length;
     el('btn-collapse').dataset.keys = openKeys.join('\u0000');
@@ -3314,7 +4056,9 @@
     syncScrollEdges();
     /* Iteration 3, after the table exists: other supervisors' rows get
        marked, picked rows open. */
-    markForeign();
+    markForeign();      /* спершу позначити чужі — bulkFilter їх лишає */
+    bulkFilter();
+    markReviewInfo();
     openPicked();
     reviewMarks();
   }
@@ -3353,7 +4097,10 @@
     var ref = box.getAttribute('data-pickset');
     if (ref == null) return;
     var list = pickSets[+ref] || [];
-    setPick(list, pickState(list) !== 'all');
+    /* У review на екрані тільки вибране, тож галочка може лише зняти.
+       Інакше галочка групи чи шапки в стані «частково» вибирала все
+       сховане — і підписувалось те, чого ти не бачив. */
+    setPick(list, state.reviewing ? false : pickState(list) !== 'all');
     render();
   }
   el('grid').addEventListener('click', function (e) {
@@ -3370,8 +4117,7 @@
   /* Entries already carries every detail in the row, so there is nothing
      to open there — the button approves. Period opens first. (R21) */
   el('sel-approve').addEventListener('click', function () {
-    if (state.mode !== 'period' || state.reviewing) approveNow();
-    else enterReview();
+    if (state.reviewing) approveNow(); else enterReview();
   });
   el('sel-back').addEventListener('click', leaveReview);
   /* Supervisor or superintendent. The superintendent gets the picker;
@@ -3403,6 +4149,23 @@
     render();
   });
   el('sel-clear').addEventListener('click', function () { clearPick(); render(); });
+
+  el('grid-body').addEventListener('click', function (ev) {
+    var sp = ev.target.closest('[data-alwtog]');
+    if (sp) {
+      ev.stopPropagation();
+      var sk = sp.getAttribute('data-alwtog');
+      if (alwSplit[sk]) delete alwSplit[sk]; else alwSplit[sk] = true;
+      render();
+      return;
+    }
+    var b = ev.target.closest('[data-rvinfo]');
+    if (!b) return;
+    ev.stopPropagation();
+    var k = b.getAttribute('data-rvinfo');
+    if (rvOpen[k]) delete rvOpen[k]; else rvOpen[k] = true;
+    render();
+  });
 
   el('rv-modal').addEventListener('click', function (e) {
     if (e.target === this || e.target.closest('[data-rv-close]')) { rvClose(); return; }
@@ -3976,6 +4739,21 @@
     var v = e.target.closest('.hr-view[data-ck]');
     if (!v) return;
     e.stopPropagation();
+    /* Period: у рядку немає колонки Allowance, тож день відкривається
+       попапом з минулих ітерацій — години (або час) і allowance за цей
+       день. На Entries allowance має свою колонку — там лишається набір
+       цифри просто в комірці. (Тетяна, 15 грудня) */
+    if (state.mode === 'period') {
+      if (popKey) commitCell();
+      var k = v.getAttribute('data-ck'), fresh = null;
+      [].forEach.call(document.querySelectorAll('.hr-view[data-ck]'), function (x) {
+        if (!fresh && x.getAttribute('data-ck') === k) fresh = x;
+      });
+      fresh = fresh || v;
+      fresh.setAttribute('data-cell', k);
+      openCell(fresh);
+      return;
+    }
     openHours(v.getAttribute('data-ck'));
   });
   document.addEventListener('click', function (e) {
@@ -4077,7 +4855,7 @@
     var hrs = gone.reduce(function (n, g) { return n + (Number(g.e.hours) || 0); }, 0);
     var e0 = gone[0].e, code = String(e0.task || '').split(' | ')[0] || 'Task';
     render();
-    Shell.snackbar('Deleted ' + code + (hrs ? ' · ' + fmtHours(hrs) + ' h' : '') + ' for ' + e0.worker + '.', {
+    Shell.snackbar('Deleted ' + code + (hrs ? ' (' + fmtHours(hrs) + ' h)' : '') + ' for ' + e0.worker + '.', {
       ms: 6000,
       action: { label: 'Undo', onClick: function () {
         gone.forEach(function (g) { ENTRIES.splice(g.at, 0, g.e); });
