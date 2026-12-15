@@ -214,6 +214,82 @@
   }
   #grid tbody tr.picked > td.col-pick { position: sticky; }
 
+  /* ─── Iteration 3 ─────────────────────────────────────────────────
+     Other supervisors' hours, the review that happens in the table, and
+     the dots that say what changed. */
+  .all-hours {
+    display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px;
+    border: 1px solid var(--grey-350); border-radius: 8px; background: var(--white);
+    font-size: 14px; color: var(--text-main); cursor: pointer; white-space: nowrap;
+  }
+  .all-hours input { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
+  .all-hours.locked { opacity: 0.65; cursor: default; }
+  .all-hours.locked input { cursor: default; }
+
+  /* A row booked under another supervisor: there for context, never
+     approvable here. */
+  tbody tr.foreign td { background: #fbfbfd; color: var(--grey-700); }
+  tbody tr.foreign td.col-lead { background: #fbfbfd; }
+  .foreign-mark {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 16px; height: 16px; margin-right: 6px; border-radius: 4px;
+    background: var(--grey-200); color: var(--grey-700); font-size: 10px; font-weight: 600;
+    cursor: default; vertical-align: -3px;
+  }
+
+  /* What the popup used to say, said under the row it belongs to. */
+  tbody tr.rv-row td { background: #f7f9ff; padding: 0; }
+  .rv-open { padding: 12px 16px 14px 46px; display: flex; flex-wrap: wrap; gap: 10px 28px; }
+  .rv-open .rv-f { font-size: 13px; line-height: 18px; color: var(--grey-700); }
+  .rv-open .rv-f b { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.3px;
+                     text-transform: uppercase; color: var(--grey-600); }
+  .rv-open .rv-f span { color: var(--text-main); }
+  .rv-flag {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 6px;
+    background: rgba(166, 13, 31, 0.1); color: #A60D1F; font-size: 12px; font-weight: 500;
+  }
+  body.reviewing tbody tr:not(.picked):not(.rv-row):not(.g-row) td { opacity: 0.45; }
+
+  /* Half a day settled on Entries, half not. */
+  td.col-day.part-appr { position: relative; }
+  td.col-day.part-appr::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+    background: linear-gradient(to bottom, #289E1A 0 50%, var(--grey-350) 50% 100%);
+  }
+  .part-note {
+    position: absolute; right: 4px; bottom: 2px; padding: 0 5px; border-radius: 4px;
+    background: var(--grey-200); color: var(--grey-700);
+    font-size: 10px; line-height: 14px; font-weight: 600; cursor: help;
+  }
+
+  /* The superintendent is not a supervisor, so the screen has to be
+     told whose team it is showing. (R19) */
+  .sup-pick { display: inline-flex; align-items: center; gap: 8px; }
+  .sup-pick label { font-size: 13px; color: var(--grey-700); }
+  .sup-pick select {
+    height: 36px; padding: 0 10px; border: 1px solid var(--grey-350);
+    border-radius: 8px; background: var(--white); font-size: 14px;
+    color: var(--text-main); cursor: pointer;
+  }
+
+  /* The worker stays put while the rest scrolls: a row read at the far
+     right still says whose time it is. (R21, 15 Dec) */
+  #grid-head th.col-lead, #grid-body td.col-lead { position: sticky; z-index: 3; background: var(--white); }
+  #grid-head th.col-lead { z-index: 6; }
+  tbody tr.foreign td.col-lead { background: #fbfbfd; }
+
+  /* ═══ REVIEW MARKS — ітерація 3. Delete with the script block. ═══ */
+  .rvm {
+    position: absolute; top: -7px; right: -7px; z-index: 40;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: #7C3AED; color: #fff; border: 2px solid var(--white);
+    font: 600 10px/14px system-ui, sans-serif; text-align: center;
+    cursor: help; pointer-events: auto; user-select: none;
+  }
+  td .rvm, .foreign-mark .rvm { top: -4px; right: -4px; }
+  .rv-open .rvm { top: 2px; right: 8px; }
+  /* ═══ END REVIEW MARKS ═══════════════════════════════════════════ */
+
   /* ─── Review before approving ───────────────────────────────────── */
   /* Wide, because the whole point is reading a week of somebody's hours
      beside everything attached to them. */
@@ -958,7 +1034,10 @@
         <span class="sel-n" id="sel-n"></span>
         <span class="sel-what" id="sel-what"></span>
         <button class="btn-text" type="button" id="sel-clear">Clear</button>
-        <span class="sel-sp"><button class="btn-primary" type="button" id="sel-approve">Review &amp; approve</button></span>
+        <span class="sel-sp">
+          <button class="btn-ghost" type="button" id="sel-back" hidden>Back</button>
+          <button class="btn-primary" type="button" id="sel-approve">Review &amp; approve</button>
+        </span>
       </div>
 
       <div class="toolbar">
@@ -969,6 +1048,14 @@
           </label>
         </div>
         <div class="toolbar-right">
+          <div class="sup-pick" id="sup-pick" hidden>
+            <label for="sup-of">Supervisor</label>
+            <select id="sup-of"></select>
+          </div>
+          <label class="all-hours" id="all-hours-wrap">
+            <input type="checkbox" id="all-hours" />
+            <span>All hours for my workers</span>
+          </label>
           <button class="btn-ghost" type="button" id="btn-collapse" hidden></button>
           <div class="gb-wrap" id="gb-wrap">
             <button class="gb-trigger" type="button" id="gb-trigger" aria-haspopup="true" aria-expanded="false">
@@ -1107,6 +1194,12 @@
 
 <!-- The By day / By entry switch is gone (19 Nov): By entry is the one
      model now. timesheets-flat.html (By day) is still on disk, unlinked. -->
+
+<div class="vp-switch" id="role-switch" role="group" aria-label="Role">
+  <span class="sw-label">Role</span>
+  <button type="button" data-sup-role="sup" class="on">Supervisor</button>
+  <button type="button" data-sup-role="super">Superintendent</button>
+</div>
 
 <script src="assets/shell.js"></script>
 <script>
@@ -1317,6 +1410,73 @@
         }
       }
     }
+    /* Who booked the line and who last touched it. The pair matters
+       only when they differ: a line somebody else edited is one the
+       approver should read rather than wave through. (iteration 3) */
+    out.forEach(function (e, i) {
+      e.by = e.worker;
+      e.editedBy = e.worker;
+    });
+
+    /* Each thing we call weird has to be on screen at least once, or the
+       rule cannot be judged. Seeded against the first supervisor's own
+       rows, which are the ones this screen can approve. (iteration 3) */
+    /* The same supervisor the screen treats as its own — the first by
+       name across every site. Picking a different one here would seed
+       the cases onto rows the screen then hides. */
+    var allSups0 = [], seen0 = Object.create(null);
+    for (var k0 in SUPS) (SUPS[k0] || []).forEach(function (x) {
+      if (!seen0[x]) { seen0[x] = 1; allSups0.push(x); }
+    });
+    allSups0.sort();
+    var mine0 = allSups0[0] || '';
+    /* Only this week's rows: the screen opens on this week, and a case
+       seeded outside it cannot be seen. */
+    var wkFrom = iso(THIS_MON), wkTo = iso(addDays(THIS_MON, 6));
+    var ours = out.filter(function (e) {
+      return e.sup === mine0 && e.hours && e.date >= wkFrom && e.date <= wkTo;
+    });
+    if (ours[1]) {
+      /* Somebody else touched the line after it was booked. */
+      ours[1].editedBy = mine0;
+    }
+    if (ours[2]) {
+      /* The same worker, the same day, under another supervisor —
+         Stijn's own example of 8 here and 8 there. */
+      var a = ours[2];
+      var otherSup = '';
+      for (var k1 in SUPS) {
+        (SUPS[k1] || []).forEach(function (x) { if (x !== mine0 && !otherSup) otherSup = x; });
+      }
+      out.push({
+        id: 'e-seed-' + out.length, date: a.date, site: a.site, sup: otherSup,
+        worker: a.worker, project: a.project, task: a.task, status: 'Submitted',
+        allowances: [], start: '', finish: '', hours: 5,
+        by: a.worker, editedBy: a.worker
+      });
+      /* …and enough of it that the day goes over 24 hours in total. */
+      out.push({
+        id: 'e-seed-' + out.length, date: a.date, site: a.site, sup: otherSup,
+        worker: a.worker, project: a.project, task: a.task, status: 'Submitted',
+        allowances: [], start: '', finish: '', hours: 4,
+        by: a.worker, editedBy: a.worker
+      });
+    }
+    if (ours[3] && !(ours[3].allowances || []).length) {
+      ours[3].allowances = [{ name: ALLOWANCES[0].name, type: ALLOWANCES[0].type, qty: 1 }];
+    }
+    /* One day half settled: the allowance went through on Entries, the
+       hours did not. Period has to be able to say that. (R20) */
+    if (ours[0]) {
+      var h0 = ours[0];
+      h0.status = 'Submitted';
+      out.push({
+        id: 'e-seed-' + out.length, date: h0.date, site: h0.site, sup: h0.sup,
+        worker: h0.worker, project: h0.project, task: h0.task, status: 'Finalised',
+        allowances: [{ name: ALLOWANCES[0].name, type: ALLOWANCES[0].type, qty: 1 }],
+        start: '', finish: '', hours: '', by: h0.worker, editedBy: h0.worker
+      });
+    }
     return out;
   })();
 
@@ -1385,9 +1545,15 @@
     groups: { mine: [], team: [] },
     /* Empty means every value, the way a filter with nothing ticked
        always does. */
-    filters: { status: Object.create(null), sup: Object.create(null) }
+    filters: { status: Object.create(null), sup: Object.create(null) },
+    /* Iteration 3: other supervisors' hours, and the state between
+       picking rows and approving them. */
+    allHours: false,
+    reviewing: false,
+    asSup: ''                            // superintendent looking at one team
   };
   var collapsed = Object.create(null);
+  function showAll() { return state.allHours || state.reviewing; }
   var draft = Object.create(null);   // 'entryId|date' -> hours typed and not yet saved
   var pending = [];        // rows added but not yet saved
   var justAdded = null;    // the row added last, so it can be found
@@ -1444,7 +1610,13 @@
      the Supervisor screen has always done it. The columns in group order
      come first; everything else follows. */
   function leadCols() { return groups().map(field); }
+  /* Seven columns do not fit a laptop, so Supervisor is not one of a
+     supervisor's own: on their screen every row is theirs anyway, and a
+     borrowed row says whose it is on the row itself. The superintendent
+     is the one who needs the column, because none of it is theirs.
+     (R18, 15 Dec) */
   var hidden = Object.create(null);
+  hidden.sup = true;
   /* Grouped on, or the figure the table adds up — either way the table
      cannot be asked to drop it. */
   function locked(k) { return k === 'hours' || groups().indexOf(k) !== -1; }
@@ -1455,6 +1627,7 @@
     var g = groups();
     return FIELDS.filter(function (f) {
       if (g.indexOf(f.k) !== -1) return false;
+      if (f.k === 'sup' && state.asSup) return true;      // superintendent
       if (hidden[f.k] && !locked(f.k)) return false;
       return !(state.tab === 'mine' && f.k === 'worker');
     });
@@ -1502,6 +1675,24 @@
     if (state.range === 'lastweek') return weekBounds(1);
     return null;
   }
+  /* The supervisor reading this screen. A row booked under anyone else
+     is another supervisor's — hidden until the toggle asks for it, and
+     never approvable here. (iteration 3, R16) */
+  var ALL_SUPS = (function () {
+    var seen = Object.create(null), out = [];
+    for (var k in SUPS) (SUPS[k] || []).forEach(function (x) {
+      if (!seen[x]) { seen[x] = 1; out.push(x); }
+    });
+    return out.sort();
+  })();
+  var HOME_SUP = ALL_SUPS[0] || '';
+  /* A superintendent sees no team of their own, so they borrow one: the
+     screen then shows exactly what that supervisor would see. It filters
+     the workers, not the tasks. (R19) */
+  function MY_SUP_() { return state.asSup || HOME_SUP; }
+  var MY_SUP = HOME_SUP;                      // read by the seeding above
+  function foreign(e) { return !e.isNew && e.sup !== MY_SUP_(); }
+
   function rows() {
     var b = bounds(), q = state.q.toLowerCase();
     return ENTRIES.concat(pending).filter(function (e) {
@@ -1509,6 +1700,9 @@
          because it matched anything — half of it is still blank. */
       if (e.isNew) return true;
       if (state.tab === 'mine' && e.worker !== ME) return false;
+      /* Other supervisors' hours are context, not work: off unless asked
+         for, and forced on while approving. (R16, R17) */
+      if (foreign(e) && !showAll()) return false;
       if (b && (e.date < b.from || e.date > b.to)) return false;
       if (anyOn(state.filters.status) && !state.filters.status[entryState(e)]) return false;
       if (anyOn(state.filters.sup) && !state.filters.sup[e.sup]) return false;
@@ -1536,7 +1730,9 @@
     });
     /* Dates go in calendar order, not by their label — "Fri 20" came
        before "Mon 16" alphabetically. */
-    if (keys[0] === 'date') order.sort(function (a, b) { return by[a][0].date < by[b][0].date ? -1 : 1; });
+    /* Newest day first: yesterday is what a supervisor came to approve,
+       not the start of the fortnight. (R21, 15 Dec) */
+    if (keys[0] === 'date') order.sort(function (a, b) { return by[a][0].date > by[b][0].date ? -1 : 1; });
     else order.sort();
     return order.map(function (v) {
       return { name: v, rows: by[v], kids: nest(by[v], keys.slice(1)) };
@@ -1725,6 +1921,199 @@
     var g = groups();
     return { first: field(g[0] || 'worker'), second: g[1] ? field(g[1]) : null };
   }
+
+  /* ─── What counts as weird ─────────────────────────────────────────
+     From the competitor read (discovery/competitors/timesheet-approval.md,
+     idea 1) plus the 24-hour rule we already had. A flagged line is read
+     on its own; the rest of a selection still approves in one go. */
+  /* Above this, a day is read rather than waved through. A number to
+     argue about with Stijn, not a settled one — see Q4. */
+  var LONG_DAY = 12;
+  function dayHoursAll(worker, date) {
+    var n = 0;
+    ENTRIES.forEach(function (x) {
+      if (x.worker === worker && x.date === date) n += Number(x.hours) || 0;
+    });
+    return n;
+  }
+  function flagsFor(e) {
+    var out = [];
+    if (e.isNew) return out;
+    /* 24 h is already refused when the hours are booked, so it never
+       arrives here. What does arrive is Stijn's case: 8 h to one
+       supervisor and 8 to another, each reasonable on its own.
+       (15 Dec, and the competitor read, idea 1) */
+    var dh = dayHoursAll(e.worker, e.date);
+    if (dh > LONG_DAY)
+      out.push('Long day: ' + fmtHours(dh) + ' h across all sites');
+    if (foreign(e))
+      out.push('Booked under ' + e.sup + ', not you');
+    else if (ENTRIES.some(function (x) {
+      return x.worker === e.worker && x.date === e.date && x.sup !== MY_SUP_();
+    })) out.push('Also has hours under another supervisor this day');
+    if (e.editedBy && e.editedBy !== e.by)
+      out.push('Edited by ' + e.editedBy + ', entered by ' + e.by);
+    if ((e.allowances || []).length)
+      out.push('Allowance claimed — not visible in the cell');
+    return out;
+  }
+
+  /* ─── Review, in the table ─────────────────────────────────────────
+     15 Dec: the separate window said almost the same thing in another
+     shape, so the step from picking to reading was a step of thinking.
+     Now the picked rows open where they are. (R15) */
+  function enterReview() {
+    if (!selected().length) return;
+    state.reviewing = true;
+    document.body.classList.add('reviewing');
+    render();
+  }
+  function leaveReview() {
+    state.reviewing = false;
+    document.body.classList.remove('reviewing');
+    render();
+  }
+  function approveNow() {
+    var sel = selected();
+    if (!sel.length) return;
+    sel.forEach(function (u) { u.e.status = 'Finalised'; });
+    clearPick();
+    leaveReview();
+    Shell.snackbar(sel.length + ' entr' + (sel.length === 1 ? 'y' : 'ies') + ' approved');
+  }
+
+  /* Rows that were picked open underneath themselves. Done after the
+     table is built rather than inside the row builders, so the two views
+     keep one implementation. */
+  function openPicked() {
+    var body = el('grid-body');
+    if (!body || !state.reviewing) return;
+    var byId = Object.create(null);
+    ENTRIES.forEach(function (e) { byId[e.id] = e; });
+    Array.prototype.slice.call(body.querySelectorAll('tr.picked')).forEach(function (tr) {
+      var ids = (tr.getAttribute('data-grp') || tr.getAttribute('data-eid') || '').split(',');
+      var set = ids.map(function (i) { return byId[i]; }).filter(Boolean);
+      if (!set.length) return;
+      var e = set[0];
+      var hrs = set.reduce(function (n, x) { return n + (Number(x.hours) || 0); }, 0);
+      var alw = [];
+      set.forEach(function (x) {
+        (x.allowances || []).forEach(function (a) {
+          alw.push(a.name + (a.qty != null ? ' \u00d7 ' + a.qty : ''));
+        });
+      });
+      var cmt = set.map(function (x) { return x.comment; }).filter(Boolean);
+      var flags = [];
+      set.forEach(function (x) {
+        flagsFor(x).forEach(function (f) { if (flags.indexOf(f) === -1) flags.push(f); });
+      });
+      function f(label, val) {
+        return '<div class="rv-f"><b>' + Shell.esc(label) + '</b><span>' +
+          Shell.esc(val) + '</span></div>';
+      }
+      var cols = tr.children.length;
+      var open = document.createElement('tr');
+      open.className = 'rv-row';
+      open.innerHTML = '<td colspan="' + cols + '"><div class="rv-open">' +
+        f('Worker', e.worker) + f('Site', e.site) + f('Supervisor', e.sup) +
+        f('Project', e.project) + f('Task', e.task) +
+        f('Hours', fmtHours(hrs) + ' h') +
+        (e.start ? f('Start \u2013 finish', e.start + ' \u2013 ' + e.finish) : '') +
+        f('Entered by', e.by || e.worker) +
+        (alw.length ? f('Allowances', alw.join(', ')) : '') +
+        (cmt.length ? f('Comment', cmt.join(' \u00b7 ')) : '') +
+        (flags.length ? '<div class="rv-f" style="flex-basis:100%">' +
+          flags.map(function (x) {
+            return '<span class="rv-flag">' + Shell.esc(x) + '</span>';
+          }).join(' ') + '</div>' : '') +
+      '</div></td>';
+      tr.parentNode.insertBefore(open, tr.nextSibling);
+    });
+  }
+
+  /* A row booked under somebody else: marked, and never ticked. */
+  function markForeign() {
+    var body = el('grid-body');
+    if (!body) return;
+    var byId = Object.create(null);
+    ENTRIES.forEach(function (e) { byId[e.id] = e; });
+    Array.prototype.slice.call(body.querySelectorAll('tr[data-eid]')).forEach(function (tr) {
+      var e = byId[tr.getAttribute('data-eid')];
+      if (!e || !foreign(e)) return;
+      tr.classList.add('foreign');
+      var pick = tr.querySelector('.col-pick');
+      if (pick) pick.innerHTML = '';
+      var lead = tr.querySelector('td.col-lead.last') || tr.querySelector('td.col-lead');
+      if (lead && !lead.querySelector('.foreign-mark')) {
+        lead.insertAdjacentHTML('afterbegin',
+          '<span class="foreign-mark" data-tip="' +
+          Shell.esc(e.sup + ' \u00b7 ' + e.site + ' \u2014 another supervisor\u2019s hours, shown for context') +
+          '">\u2022</span>');
+      }
+    });
+  }
+
+
+  /* ═══ REVIEW MARKS — ітерація 3 ═══════════════════════════════════
+     Numbered dots on everything this iteration changed, so the change
+     can be checked against the list rather than hunted for.
+
+     TO REMOVE: delete this block, the REVIEW_MARKS array below, the
+     call to reviewMarks() in finish(), and the .rvm rules in the style
+     sheet. Nothing else knows about any of it.
+     Or just flip SHOW_MARKS to false.
+  ═════════════════════════════════════════════════════════════════ */
+  var SHOW_MARKS = true;
+  var REVIEW_MARKS = [
+    ['#sel-approve', 1,
+     'Попап прибрано. На Period кнопка каже Review — вибрані рядки розгортаються тут-таки, '
+     + 'і кнопка стає Approve. На Entries одразу Approve: деталі вже в рядку.'],
+    ['#all-hours-wrap', 2,
+     'Новий тогл: години, які твої воркери зняли в інших супервайзерів і на інших сайтах. '
+     + 'За замовчуванням вимкнений.'],
+    ['#sel-back', 3,
+     'Вихід із режиму перегляду без підтвердження.'],
+    ['.rv-open', 4,
+     'Те, що раніше було в попапі, — під рядком, якого воно стосується.'],
+    ['.rv-flag', 5,
+     'Дивне, що виносимо на перегляд: довгий день по всіх сайтах (поріг 12 год, обговорюємо), '
+     + 'години в іншого супервайзера того ж дня, рядок правив не той, хто вносив, '
+     + 'і заявлений allowance. 24 год не беремо — це правило вже спрацьовує на внесенні. '
+     + 'Джерело — discovery/competitors/timesheet-approval.md, ідея 1.'],
+    ['.part-appr', 6,
+     'Частково підтверджена комірка: на Entries години й allowance апрувлять окремо, '
+     + 'тож на Period день буває наполовину закритий. Смужка зліва і позначка part; '
+     + 'наведи — побачиш, що саме вже пройшло.'],
+    ['#role-switch', 7,
+     'Нова роль у доці: Superintendent. У нього немає своєї команди, тож він позичає '
+     + 'чужу — дропдаун Supervisor угорі. Бачить рівно те, що бачив би той супервайзер.'],
+    ['#sup-pick', 8,
+     'Колонка Supervisor з\u2019являється тільки для суперінтенданта. '
+     + 'У звичайного супервайзера її немає: сім колонок не влазять, а всі рядки і так його.'],
+    ['.foreign-mark', 9,
+     'Рядок іншого супервайзера: сірий, без чекбокса, тут не підтверджується. '
+     + 'Наведи на крапку — побачиш, чий він.']
+  ];
+  function reviewMarks() {
+    if (!SHOW_MARKS) return;
+    Array.prototype.slice.call(document.querySelectorAll('.rvm')).forEach(function (x) { x.remove(); });
+    REVIEW_MARKS.forEach(function (m) {
+      /* One dot per kind of change, on the first one on screen — a dot
+         on every instance would be noise, not a checklist. */
+      Array.prototype.slice.call(document.querySelectorAll(m[0])).slice(0, 1).forEach(function (host) {
+        if (host.offsetParent === null && host.hidden) return;
+        var cs = getComputedStyle(host);
+        if (cs.position === 'static') host.style.position = 'relative';
+        var dot = document.createElement('span');
+        dot.className = 'rvm';
+        dot.textContent = m[1];
+        dot.setAttribute('data-tip', m[1] + '. ' + m[2]);
+        host.appendChild(dot);
+      });
+    });
+    if (window.Shell && Shell.initTips) Shell.initTips();
+  }
+  /* ═══ END REVIEW MARKS ════════════════════════════════════════════ */
 
   function rvOpen() {
     var sel = selected();
@@ -2015,10 +2404,17 @@
   /* What the bar says: entries first, because that is what is approved,
      then the days and people they come to. */
   function syncBar() {
+    var lbl = (state.mode !== 'period' || state.reviewing) ? 'Approve' : 'Review';
     var sel = selected();
     el('sel-bar').classList.toggle('open', sel.length > 0);
     document.body.classList.toggle('has-picked', sel.length > 0);
     el('btn-new-task').disabled = sel.length > 0;
+    /* One name for what the button does next. On entries there is no
+       reading step, so it says Approve from the start. (R15, R21) */
+    el('sel-approve').firstChild
+      ? el('sel-approve').firstChild.nodeValue = lbl
+      : el('sel-approve').appendChild(document.createTextNode(lbl));
+    el('sel-back').hidden = !state.reviewing;
     if (!sel.length) return;
     var who = Object.create(null), dys = Object.create(null);
     sel.forEach(function (u) { who[u.worker] = 1; dys[u.worker + '§' + u.date] = 1; });
@@ -2569,7 +2965,29 @@
       var host = on.filter(function (e) { return e.hours !== '' && e.hours != null; })[0] || on[0] || null;
       var alw = [];
       on.forEach(function (e) { alw = alw.concat(e.allowances || []); });
-      return cellTd(host || group[0], key, 'col-day' + (key === iso(TODAY) ? ' tdy' : ''), host ? alw : null);
+      /* Entries lets the hours and the allowance be approved apart, so a
+         day here can be half settled. The cell has to say so, or Period
+         quietly contradicts the view next door. (R20, 15 Dec) */
+      var part = on.length > 1 &&
+        on.some(function (e) { return isClosed(e); }) &&
+        on.some(function (e) { return !isClosed(e); });
+      var cls = 'col-day' + (key === iso(TODAY) ? ' tdy' : '') + (part ? ' part-appr' : '');
+      var td = cellTd(host || group[0], key, cls, host ? alw : null);
+      if (!part) return td;
+      var doneH = 0, openH = 0;
+      on.forEach(function (e) {
+        var h = Number(hoursOf(e, key)) || 0;
+        if (isClosed(e)) doneH += h; else openH += h;
+      });
+      var doneA = on.filter(function (e) { return isClosed(e) && (e.allowances || []).length; }).length;
+      var note = '<span class="part-note" data-tip="' + Shell.esc(
+          'Part of this day is already approved on Entries: ' +
+          (doneH ? fmtHours(doneH) + ' h' : '') +
+          (doneH && doneA ? ' and ' : '') +
+          (doneA ? doneA + ' allowance' + (doneA === 1 ? '' : 's') : '') +
+          '. Still waiting: ' + (openH ? fmtHours(openH) + ' h' : 'the allowance') + '.'
+        ) + '">part</span>';
+      return td.replace('</td>', note + '</td>');
     }
 
     function taskRow(group) {
@@ -2588,8 +3006,15 @@
       }, 0);
       /* On this page a task row is its own set of entries, so its tick
          picks exactly those — nothing of the worker's other tasks. */
-      return '<tr class="' + (fresh ? 'new-row' : '') + (isJust ? ' just-added' : '') +
-          (allClosed(group) ? ' appr' : '') + '">' +
+      return '<tr data-eid="' + Shell.esc(e.id) + '" data-grp="' +
+          Shell.esc(group.map(function (x) { return x.id; }).join(',')) + '" class="' +
+          (fresh ? 'new-row' : '') + (isJust ? ' just-added' : '') +
+          (allClosed(group) ? ' appr' : '') +
+          /* A task row reads as picked when its own entries are, so the
+             review can open underneath it the way it does on entries. */
+          (!fresh && !allClosed(group) && group.some(function (x) {
+            return picked[keyOf(x)];
+          }) ? ' picked' : '') + '">' +
         (fresh ? '<td class="col-pick"></td>' : pickCellFor(group)) +
         cols.map(function (c, i) {
           var html = '';
@@ -2775,7 +3200,7 @@
       /* Every row of this worker's day ticks together, so the box stands
          for the pair and not for the row it happens to sit on. */
       var mates = !e.isNew && list.filter(function (x) { return !x.isNew && keyOf(x) === keyOf(e); });
-      return '<tr class="' + (e.isNew ? 'new-row' : '') +
+      return '<tr data-eid="' + Shell.esc(e.id) + '" class="' + (e.isNew ? 'new-row' : '') +
           (e.id === justAdded ? ' just-added' : '') + (done ? ' appr' : '') +
           (!e.isNew && !done && picked[keyOf(e)] ? ' picked' : '') + '">' +
         (e.isNew ? '<td class="col-pick"></td>' : done ? closedCell([e]) : pickCellFor(mates)) +
@@ -2876,11 +3301,22 @@
     el('btn-collapse').hidden = !openKeys.length;
     el('btn-collapse').dataset.keys = openKeys.join('\u0000');
     syncCollapseBtn(openKeys);
+    el('all-hours').checked = showAll();
+    el('all-hours').disabled = state.reviewing;
+    el('all-hours-wrap').classList.toggle('locked', state.reviewing);
+    el('all-hours-wrap').setAttribute('data-tip', state.reviewing
+      ? 'On while you approve: you should see everything your worker booked that day'
+      : 'Hours your workers booked under other supervisors and on other sites');
     renderGroupBy();
     renderFilters();
     syncEditNote();
     syncBar();
     syncScrollEdges();
+    /* Iteration 3, after the table exists: other supervisors' rows get
+       marked, picked rows open. */
+    markForeign();
+    openPicked();
+    reviewMarks();
   }
 
   var ICO_COLLAPSE = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
@@ -2931,7 +3367,41 @@
     e.preventDefault();
     togglePick(box);
   });
-  el('sel-approve').addEventListener('click', rvOpen);
+  /* Entries already carries every detail in the row, so there is nothing
+     to open there — the button approves. Period opens first. (R21) */
+  el('sel-approve').addEventListener('click', function () {
+    if (state.mode !== 'period' || state.reviewing) approveNow();
+    else enterReview();
+  });
+  el('sel-back').addEventListener('click', leaveReview);
+  /* Supervisor or superintendent. The superintendent gets the picker;
+     the supervisor never sees it, because there is nothing to pick. */
+  (function () {
+    var sel = el('sup-of');
+    sel.innerHTML = ALL_SUPS.map(function (x) {
+      return '<option value="' + Shell.esc(x) + '">' + Shell.esc(x) + '</option>';
+    }).join('');
+    sel.value = HOME_SUP;
+    sel.addEventListener('change', function () {
+      state.asSup = this.value;
+      clearPick(); leaveReview();
+    });
+    [].slice.call(document.querySelectorAll('#role-switch button')).forEach(function (b) {
+      b.addEventListener('click', function () {
+        [].slice.call(document.querySelectorAll('#role-switch button'))
+          .forEach(function (x) { x.classList.toggle('on', x === b); });
+        var isSuper = b.getAttribute('data-sup-role') === 'super';
+        el('sup-pick').hidden = !isSuper;
+        state.asSup = isSuper ? sel.value : '';
+        clearPick(); leaveReview();
+      });
+    });
+  })();
+
+  el('all-hours').addEventListener('change', function () {
+    state.allHours = this.checked;
+    render();
+  });
   el('sel-clear').addEventListener('click', function () { clearPick(); render(); });
 
   el('rv-modal').addEventListener('click', function (e) {
