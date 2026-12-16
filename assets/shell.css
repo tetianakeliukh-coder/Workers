@@ -201,6 +201,28 @@ body.shell-mobile .shell-scrim.open { display: block; }
 }
 .btn-ghost:disabled:hover { border-color: var(--grey-350); background: var(--white); }
 
+/* Secondary button — ui-kit.html «Secondary Button»: blue outline, blue
+   label, no fill. Badge inside = count of what is switched on. */
+.btn-secondary {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 36px; padding: 0 16px; border-radius: 8px;
+  background: transparent; border: 0.6px solid var(--primary);
+  font-size: 14px; font-weight: 500; line-height: 18px;
+  color: var(--primary); cursor: pointer; font-family: var(--fs-sans);
+  white-space: nowrap; transition: background var(--t-fast);
+}
+.btn-secondary:hover { background: var(--bg-blue-light); }
+.btn-secondary:active { background: #cfdaec; color: #0028c8; border-color: #0028c8; }
+.btn-secondary:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(0, 51, 255, 0.2); }
+.btn-secondary:disabled { color: var(--grey-500); border-color: var(--grey-300); background: transparent; cursor: not-allowed; }
+.btn-secondary .btn-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 16px; height: 16px; border-radius: 8px; padding: 0 4px;
+  background: var(--primary); color: var(--white);
+  font-size: 11px; font-weight: 600; line-height: 1;
+}
+.btn-secondary .btn-badge.is-off { display: none; }
+
 .btn-ghost {
   display: inline-flex; align-items: center; gap: 6px;
   height: 36px; padding: 0 12px; border-radius: 8px;
@@ -292,10 +314,11 @@ mark.hl { background: #fff2a8; color: inherit; border-radius: 2px; padding: 0 1p
   display: inline-flex; align-items: center; gap: 6px;
   background: none; border: none; cursor: pointer; font-family: var(--fs-sans);
   height: 100%; padding: 0 12px; font-size: 14px; font-weight: 400;
-  color: var(--grey-800); white-space: nowrap;
+  color: var(--text-main); white-space: nowrap;
   transition: background var(--t-fast), color var(--t-fast);
 }
-.seg-btn svg { flex-shrink: 0; color: var(--grey-600); }
+/* Текст і значок — один колір: чорний, у вибраного синій (Тетяна, 16 грудня). */
+.seg-btn svg { flex-shrink: 0; color: currentColor; }
 .seg-btn.active svg { color: var(--primary); }
 .seg-btn + .seg-btn { border-left: 1px solid var(--grey-350); }
 .seg-btn:hover { background: var(--grey-100); }

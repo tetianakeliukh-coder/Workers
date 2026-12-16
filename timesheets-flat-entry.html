@@ -270,6 +270,18 @@
      вертикальна палка перед колонкою task (Наталія, 15 грудня). */
   :root { --ws-other: #9099A8; --alw: #6B7280; }
   tbody tr.foreign td[data-k="task"] { position: relative; padding-left: 18px; }
+  /* Два сигнали, один колір (Тетяна, 16 грудня):
+     — «ти це створив, заповни» — підсвітка тримається (just-added, dv-just);
+     — «це щойно з'явилось від твого дії» — короткий спалах, що згасає
+       (yellow fade technique, тільки нашим блакитним). Так з'являються
+       чужі години після All hours. */
+  @keyframes flash-fade { 0%, 25% { background-color: var(--bg-blue-light); } 100% { background-color: transparent; } }
+  body.flash-foreign tbody tr.foreign > td, tbody tr.flash-now > td,
+  .dv-card.flash-fx th.fx, .dv-card.flash-fx td.dvfx { animation: flash-fade 2s ease-out; }
+  @media (prefers-reduced-motion: reduce) {
+    body.flash-foreign tbody tr.foreign > td,
+    .dv-card.flash-fx th.fx, .dv-card.flash-fx td.dvfx { animation: none; }
+  }
   tbody tr.foreign td[data-k="task"]::before {
     content: ''; position: absolute; left: 6px; top: 6px; bottom: 6px;
     width: 3px; border-radius: 2px; background: var(--ws-other);
@@ -631,6 +643,12 @@
   .hr-st.st-revised   { color: #78b818; }
   .hr-st.st-submitted { color: #1a85cd; }
   .hr-st.st-finalised { color: #289e1a; }
+  .hr-st.st-approved { color: #289e1a; }
+  /* R29: allowance текстом у review — дрібно, під цифрою, кожен своїм рядком. */
+  .alw-txt { display: flex; flex-direction: column; font-size: 12px; line-height: 15px; color: var(--grey-700, #555); white-space: normal; text-align: left; }
+  body.reviewing .hr-view:has(.alw-txt) { flex-direction: column; align-items: flex-start; height: auto; min-height: 30px; padding-top: 5px; padding-bottom: 5px; gap: 2px; }
+  td.alw-day .alw-txt { padding: 6px 12px; }
+  .chk.kid-follow.checked, .chk.kid-follow.indeterminate { opacity: .55; }
   td.col-day .hr-st { margin-right: 4px; }
   /* The chip carries its own dot already, so the icon replaces it. */
   .status-sec .st-ico { display: inline-flex; align-items: center; margin-right: -2px; }
@@ -644,6 +662,163 @@
     border: 1px solid var(--grey-300); box-shadow: var(--shadow-dropdown);
   }
   .cell-pop.open { display: block; }
+  /* У Day overview allowance — окремі колонки (варіант «Columns»), тож
+     у попапі комірки лишаються тільки час і години. */
+  #cell-pop.no-alw .cp-sep, #cell-pop.no-alw #cp-alw { display: none; }
+
+  /* ─── Day overview ─────────────────────────────────────────────────
+     Не третій вид, а Period, звужений до одного дня: відкривається
+     кліком по даті в шапці Period (Тетяна, 16 грудня). */
+  .day-head .dv-open { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+  .day-head .dv-open:hover { color: var(--primary); text-decoration: underline; }
+  .dv-modal { max-width: 1320px; height: 86vh; }
+  /* D7: Day — вид на сторінці, не попап. Без затемнення, без заголовка
+     модалки; картка таблиці стоїть там само, де картка Period. */
+  #dv-modal.dv-inline { position: static; inset: auto; z-index: auto; background: none; padding: 0; display: none; }
+  #dv-modal.dv-inline.open { display: block; }
+  #dv-modal.dv-inline .modal { max-width: none; width: 100%; height: auto; max-height: none; border-radius: 0; box-shadow: none; background: none; overflow: visible; }
+  #dv-modal.dv-inline .modal-header, #dv-modal.dv-inline #dv-saved { display: none; }
+  #dv-modal.dv-inline .dv-bar { padding: 0 0 12px; align-items: flex-end; }
+  #dv-modal.dv-inline .dv-selwrap { padding: 0; }
+  #dv-modal.dv-inline .dv-body { padding: 0; }
+  #dv-modal.dv-inline .dv-card { max-height: calc(100vh - 228px); }
+  body.view-day #sel-bar, body.view-day #table-card, body.view-day #st-tabs, body.view-day #btn-collapse { display: none !important; }
+  /* Вибране в Day займає місце тулбара, як в основних таблицях. */
+  body.view-day.dv-picked .toolbar { display: none !important; }
+  #dv-modal.dv-inline .dv-right { display: none; }
+  /* Від вкладок до таблиці — 24, як у Entries. */
+  #dv-modal.dv-inline .dv-bar { padding: 0 0 24px; }
+  #dv-modal.dv-inline .dv-step { flex: 1; }
+  #dv-modal.dv-inline .dv-tabs { flex: 1; }
+  .dv-site-l { display: block; font-size: 12px; color: var(--grey-600); }
+  /* Дровер Filters. */
+  .fdr-back { position: fixed; inset: 0; z-index: 10000; background: rgba(8, 17, 21, 0.25); display: none; }
+  .fdr-back.open { display: block; }
+  .fdr { position: fixed; top: 0; right: 0; bottom: 0; width: 360px; z-index: 10001; background: var(--white);
+    box-shadow: -12px 0 40px rgba(5, 23, 95, 0.18); display: flex; flex-direction: column;
+    transform: translateX(100%); transition: transform .2s ease; }
+  .fdr.open { transform: none; }
+  .fdr-h { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px 12px; }
+  .fdr-t { font-size: 18px; font-weight: 700; color: var(--text-87); }
+  .fdr-b { flex: 1; overflow: auto; padding: 0 16px 16px; }
+  .fdr-b .gb-panel { display: block; position: static; min-width: 0; padding: 0; border: 0; box-shadow: none; border-radius: 0; margin-bottom: 8px; }
+  .fdr-f { display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; border-top: 1px solid var(--grey-300); }
+  .fdr-f .btn-primary { height: 32px; }
+  #cols-wrap { display: none !important; }
+  body.view-day #cols-panel { display: none; }
+  #sup-pick .dd-trigger { min-width: 220px; }
+  .dv-step .dv-arr, .dv-step .dv-date { display: none; }
+  /* Payroll у Day лише дивиться, як у Period: не правка, не апрув. */
+  body.payroll .dv-tbl .hr-view, body.payroll .dv-tbl .dv-th { pointer-events: none; cursor: default; }
+  body.payroll .dv-tbl [data-dv-add], body.payroll .dv-tbl [data-dv-addw], body.payroll .dv-tbl [data-dv-pick],
+  body.payroll .dv-tbl .dv-addcol, body.payroll #dv-sel { display: none !important; }
+  /* Вкладки днів — той самий вигляд, що вкладки статусів в Entries:
+     один рядок, назва і сума годин у сірій плашці. */
+  .dv-tabs { display: flex; border-bottom: 1px solid var(--grey-300); }
+  /* Вкладки статусів в Entries — той самий вигляд. */
+  .st-tabs { display: flex; border-bottom: 1px solid var(--grey-300); margin-bottom: 12px; }
+  .st-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px 10px; border: 0; border-bottom: 2px solid transparent;
+    margin-bottom: -1px; background: none; cursor: pointer; font: inherit; font-size: 14px; font-weight: 500; color: var(--text-87); }
+  .st-tab:hover:not(:disabled) { background: var(--grey-100); }
+  .st-tab.on { color: var(--primary); border-bottom-color: var(--primary); }
+  .st-tab:disabled { cursor: default; opacity: .55; }
+  .st-n { min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9px; background: var(--grey-200); color: var(--text-87);
+    font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; }
+  .st-tab.on .st-n { background: var(--bg-blue-light); color: var(--primary); }
+  .dv-modal .modal-header { align-items: center; }
+  .dv-bar { display: flex; align-items: center; gap: 16px; padding: 12px 24px 0; flex-shrink: 0; }
+  .dv-step { display: flex; align-items: center; gap: 8px; }
+  .dv-arr { width: 32px; height: 32px; border: 1px solid var(--grey-350); border-radius: 8px; background: var(--white);
+    display: grid; place-items: center; cursor: pointer; color: var(--grey-600); }
+  .dv-arr:hover { border-color: var(--border-hover, var(--grey-600)); }
+  .dv-date { font-size: 16px; font-weight: 500; min-width: 120px; text-align: center; color: var(--text-87); }
+  .dv-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+  .dv-site-wrap .dd-trigger { min-width: 220px; }
+  /* Спека day-overview-spec.md, §5: таблиця з відступом 24 px, скрол у
+     картці; зафіксований лівий блок; числа праворуч, текст ліворуч. */
+  .dv-body { padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 12px; }
+  .dv-card { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--grey-350); border-radius: 12px; background: var(--white); }
+  .dv-mx { display: flex; align-items: stretch; min-width: max-content; min-height: 100%; }
+  .dv-tbl { border-collapse: separate; border-spacing: 0; align-self: flex-start; }
+  .dv-tbl thead th, .dv-tbl tbody td { white-space: nowrap; }
+  .dv-tbl thead tr { height: auto; }
+  .dv-tbl thead th { padding: 8px 12px; font-size: 14px; font-weight: 500; color: var(--text-87); text-align: left; vertical-align: bottom;
+    border-bottom: 1px solid var(--row-divider); }
+  /* Шапка таски — та сама назва, що в комірці Task на Period (taskName),
+     і під нею сума, як у шапці дня на Period. Без рядків-підписів. */
+  .dv-tbl th.dv-col { min-width: 160px; max-width: 220px; padding: 6px 4px; font-weight: 400; box-shadow: inset 1px 0 0 var(--grey-200); }
+  .dv-th { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 4px 8px; border: 1px solid transparent; border-radius: 6px;
+    background: none; font: inherit; text-align: left; color: inherit; min-width: 0; }
+  button.dv-th { cursor: pointer; }
+  button.dv-th:hover { border-color: var(--grey-300); background: var(--white); }
+  .dv-th .tname { min-width: 0; }
+  /* Сума під таскою — як сума під днем у шапці Period: 14/600. */
+  .dv-th .dtot { font-size: 14px; font-weight: 600; color: var(--text-main); margin-top: 2px; }
+  .dv-th .dtot .cell-empty { font-weight: 400; color: var(--grey-400); }
+  .dv-tbl .al-name { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
+  .dv-tbl .al-name svg { color: var(--alw); }
+  /* Чужий воркспейс — та сама палка, що в чужого рядка в Period. */
+  /* Інший сайт: та сама сіра палка, що в Period, але зверху — у Day
+     сайт тримає колонка, а не рядок (Тетяна, 16 грудня). */
+  .dv-tbl th.dv-col.fx { position: relative; }
+  .dv-tbl th.dv-col.fx::before { content: ''; position: absolute; left: 4px; right: 4px; top: 0; height: 3px; border-radius: 0 0 2px 2px; background: var(--ws-other); }
+  .dv-tbl tbody td { border-bottom: 1px solid var(--row-divider); height: 48px; }
+  /* Комірка — та сама, що в Period (cellTd). */
+  .dv-tbl td.col-day { padding: 0; box-shadow: inset 1px 0 0 var(--grey-200); text-align: left; }
+  .dv-tbl td.col-day .cell-empty { color: var(--grey-400); }
+  .dv-tbl .cm-lock.is-lock { visibility: hidden; }
+  .dv-tbl td:hover .cm-lock.is-lock { visibility: visible; }
+  .dv-tbl td.col-day .dv-al { padding: 0 13px; margin-top: -4px; padding-bottom: 6px; }
+  /* Після Pay attention — звичайний роздільник, як між рядками. */
+  .dv-tbl tbody tr.sum-row > td { background: var(--status-yellow-bg, #f8f1e9); height: auto; padding: 0 16px; white-space: normal;
+    overflow: visible; border-bottom: 1px solid var(--row-divider); }
+  /* Зафіксований блок: галочка, Worker, Day. */
+  .dv-tbl .fz { position: sticky; background: var(--white); z-index: 2; }
+  .dv-tbl .fz.p { left: 0; width: 48px; min-width: 48px; max-width: 48px; padding-left: 16px; padding-right: 0; }
+  .dv-tbl .fz.w { left: 48px; width: 200px; min-width: 200px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+  .dv-tbl .fz.d { left: 248px; width: 80px; min-width: 80px; max-width: 80px; text-align: right; border-right: 1px solid var(--grey-200); }
+  /* Одна лінія після Total, а не дві: своя тінь у першої колонки зайва. */
+  .dv-tbl .fz.d + th, .dv-tbl .fz.d + td { box-shadow: none; }
+  .dv-tbl tbody tr.sum-row, .dv-tbl tbody tr.sum-row:hover { height: auto; background: var(--status-yellow-bg, #f8f1e9); }
+  .dv-tbl tbody tr:hover td.fz { background: #fafbfe; }
+  .dv-tbl tbody tr.selected td.fz { background: var(--bg-blue-light); }
+  .dv-tbl td.fz.d { font-weight: 600; }
+  .dv-al { display: block; font-size: 12px; line-height: 16px; color: var(--grey-600); white-space: nowrap; }
+  .dv-al.shut { color: var(--grey-400); }
+  /* «+» таски — вузька колонка, прибита до правого краю: видно завжди,
+     навіть коли таблиця прокручена (Тетяна, 16 грудня). */
+  .dv-addcol { position: sticky; right: 0; z-index: 3; margin-left: auto; flex: 0 0 48px; border: 0; border-left: 1px solid var(--grey-200);
+    background: var(--white); display: flex; align-items: flex-start; justify-content: center; padding-top: 18px; color: var(--primary); cursor: pointer; }
+  .dv-addcol .ic { width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; }
+  .dv-addcol:hover .ic { background: var(--primary-hover-bg, #eef2ff); }
+  /* Pay attention належить рядку над ним: між ними немає лінії, текст
+     починається під іменем воркера. */
+  .dv-tbl tbody tr.has-note > td { border-bottom: 0; }
+  .dv-tbl tbody tr.sum-row .sum-in { left: 60px; }
+  .dv-tbl tr.dv-addw td { height: 44px; border-bottom: 0; }
+  /* Add worker — текстова кнопка з компонента; рядок під нею не
+     підсвічується, підсвічується тільки сама кнопка. */
+  .dv-tbl tr.dv-addw:hover td, .dv-tbl tr.dv-addw:hover td.fz { background: var(--white); }
+  .dv-tbl tr.dv-addw .btn-text { display: inline-flex; align-items: center; gap: 6px; }
+  .dv-selwrap { padding: 12px 24px 0; flex-shrink: 0; }
+  .dv-selwrap:has(.sel-bar:not(.open)) { display: none; }
+  /* Review: лише вибране, і його вже не правлять — тільки читають. */
+  .dv-card.rv .hr-view:not(.locked), .dv-card.rv button.dv-th { pointer-events: none; }
+  .dv-card.rv .dv-addcol, .dv-card.rv tr.dv-addw { display: none; }
+  /* У Review вибране вже не підсвічується синім — як на основній
+     таблиці (body.locked): на екрані й так тільки вибране. */
+  .dv-card.rv tbody tr.selected, .dv-card.rv tbody tr.selected:hover,
+  .dv-card.rv tbody tr.selected td.fz, .dv-card.rv tbody tr.selected:hover td.fz { background: var(--white); }
+  .dv-empty { padding: 32px 0; color: var(--grey-600); }
+  #dv-ap { width: 220px; z-index: 510; }
+  #dv-ap .ap-t { font-size: 13px; font-weight: 500; margin-bottom: 8px; display: flex; align-items: center; gap: 4px; }
+  #dv-ap .ap-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--grey-600); }
+  #dv-ap input[type=text] { width: 64px; height: 32px; border: 1px solid var(--grey-350); border-radius: 6px; text-align: right; padding: 0 8px; font: inherit; }
+  /* Той самий попап, що в основних таблицях (#task-pop): лише вищий шар. */
+  #dv-tp { z-index: 510; }
+  #dv-tp .cell-input { width: 100%; }
+  /* Щойно додане — підсвічене, як новий рядок в основних таблицях. */
+  .dv-tbl th.dv-just, .dv-tbl td.dv-just, .dv-tbl tr.dv-just > td { background: var(--bg-blue-light); }
   [hidden] { display: none !important; }
 
   /* Name first, quantity after, on a grid so the name never resizes. */
@@ -692,6 +867,8 @@
   /* A tooltip has to be hung on something that still reports a hover, and
      a disabled button does not. */
   .tip-wrap { display: inline-flex; }
+  .sum-more { text-decoration: underline dotted; text-underline-offset: 3px; cursor: default; }
+  .cp-appr { margin: 0 0 10px; padding: 6px 8px; border-radius: 6px; background: var(--bg-blue-light); font-size: 12px; line-height: 16px; color: var(--text-87); }
   .cp-sep {
     margin: 10px 0 8px; padding-top: 10px; border-top: 1px solid var(--grey-200);
     font-size: 12px; color: var(--grey-600);
@@ -724,9 +901,18 @@
   /* Nothing is wrong until it is left wrong: a blank on a row being
      added is marked, because Save is held until it is filled. */
   .task-pick.need, .cell-input.need { border-color: var(--error); }
+  /* У попапі порожнє поле — ще не помилка: червоне лише після спроби. */
+  .cell-pop .cell-input.need { border-color: var(--grey-350); }
+  .cell-pop.tried .cell-input.need { border-color: var(--error); }
   /* Names, not numbers, so it is wider than the hours editor. */
   .task-pop { width: 280px; }
   .tp-fld { display: block; margin-bottom: 10px; }
+  .add-pop { width: 260px; }
+  .add-pop-title { font-size: 14px; font-weight: 600; color: var(--text-primary, #212121); margin-bottom: 12px; }
+  .add-pop .cell-input { width: 100%; }
+  /* Усі попапи — один низ: зліва текстова дія (Clear / Cancel), справа
+     невелика CTA (Done / Add row) (Тетяна, 16 грудня). */
+  .cp-foot .btn-primary { height: 32px; padding: 0 14px; font-size: 14px; }
   .tp-fld:last-child { margin-bottom: 0; }
   .tp-lab { display: block; margin-bottom: 4px; font-size: 12px; color: var(--grey-600); }
   #tp-done { font-weight: 500; }
@@ -1006,6 +1192,8 @@
   #grid tbody tr.appr .g-name,
   #grid tbody td.col-day.appr { color: var(--grey-400); }
   .hr-view.locked, .hr-view.locked:hover { opacity: 1; color: var(--grey-400); }
+  /* Payroll не править, але читає: цифри звичайного кольору. */
+  body.payroll .hr-view.locked, body.payroll .hr-view.locked:hover { color: var(--text-87); }
   #grid tbody tr.appr .tname { opacity: 1; }
   #grid tbody tr.appr .tn-code, #grid tbody tr.appr .tn-rest { color: var(--grey-400); }
   .rvx-grid td.off { opacity: 1; }
@@ -1135,22 +1323,26 @@
                is laid out, and the one thing to do — read from the button
                inwards, the order is the order of importance. -->
           <span class="save-state" id="save-state" data-state="idle">All changes saved</span>
+          <div class="seg" id="modeswitch">
+            <button class="seg-btn active" type="button" data-mode="period">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3.5" width="12" height="10.5" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 6.5h12M5.5 2v3M10.5 2v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              Period
+            </button>
+            <button class="seg-btn" type="button" data-mode="day">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3.5" width="12" height="10.5" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 6.5h12M5.5 2v3M10.5 2v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><rect x="5.5" y="8.5" width="3" height="3" rx=".6" fill="currentColor"/></svg>
+              Day
+            </button>
+            <button class="seg-btn" type="button" data-mode="list">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.5" y="2" width="11" height="12" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M5.5 6h5M5.5 9h5M5.5 12h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              Entries
+            </button>
+          </div>
           <div class="dd-wrap" id="date-dd">
             <button class="dd-trigger" type="button">
               <span>Date: <span id="date-dd-value">Current week</span></span>
               <svg class="dd-caret" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
             <div class="dd-panel" id="date-dd-panel"></div>
-          </div>
-          <div class="seg" id="modeswitch">
-            <button class="seg-btn active" type="button" data-mode="list">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.5" y="2" width="11" height="12" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M5.5 6h5M5.5 9h5M5.5 12h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-              Entries
-            </button>
-            <button class="seg-btn" type="button" data-mode="period">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3.5" width="12" height="10.5" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 6.5h12M5.5 2v3M10.5 2v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-              Period
-            </button>
           </div>
           <!-- No Edit, Cancel or Save: cells are typed in where they are and
                saved as they change. What is left in the header is whether
@@ -1176,16 +1368,20 @@
           </label>
         </div>
         <div class="toolbar-right">
-          <div class="sup-pick" id="sup-pick" hidden>
-            <label for="sup-of">Supervisor</label>
-            <select id="sup-of"></select>
+          <div class="dd-wrap" id="sup-pick" hidden>
+            <button class="dd-trigger" type="button" id="sup-trigger">
+              <span>Supervisor: <span id="sup-value"></span></span>
+              <svg class="dd-caret" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="dd-panel" id="sup-panel"></div>
+            <select id="sup-of" hidden></select>
           </div>
           <label class="all-hours" id="all-hours-wrap">
             <input type="checkbox" id="all-hours" role="switch" />
             <span class="sw" aria-hidden="true"></span>
             <span>All hours</span>
           </label>
-          <button class="btn-ghost" type="button" id="btn-collapse" hidden></button>
+          <button class="btn-secondary" type="button" id="btn-collapse" hidden></button>
           <div class="gb-wrap" id="gb-wrap">
             <button class="gb-trigger" type="button" id="gb-trigger" aria-haspopup="true" aria-expanded="false">
               <span>Group by</span>
@@ -1208,24 +1404,45 @@
             </button>
             <div class="gb-panel" id="cols-panel"></div>
           </div>
+          <!-- R23 (Стейн, 16 грудня): «the main thing for the entries page is
+               exporting and bulk status changes». Експорт — того, що зараз
+               на екрані після фільтрів. -->
+          <button class="btn-secondary" type="button" id="btn-export" hidden>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5v7.5M5 7l3 3 3-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 11.5v1a1 1 0 001 1h8a1 1 0 001-1v-1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            Export
+          </button>
           <!-- A supervisor opens this screen to find what is waiting on
                them, not to read forty rows from three sites. Status says
                whether the worker has finished with it; Supervisor says
                whose crew it is. -->
           <div class="gb-wrap" id="flt-wrap">
-            <button class="gb-trigger" type="button" id="flt-trigger" aria-haspopup="true" aria-expanded="false">
-              <span>Filter</span>
-              <span class="gb-count is-off" id="flt-count">0</span>
-              <svg class="dd-caret" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <button class="btn-secondary" type="button" id="flt-trigger" aria-haspopup="dialog">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 4h12M4.5 8h7M7 12h2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+              Filters
+              <span class="btn-badge is-off" id="flt-count">0</span>
             </button>
-            <button class="gb-clear is-off" type="button" id="flt-clear" aria-label="Clear filters">
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-            </button>
+            <button hidden type="button" id="flt-clear" aria-label="Clear filters"></button>
             <div class="gb-panel" id="flt-panel"></div>
           </div>
         </div>
       </div>
 
+      <!-- Тетяна, 16 грудня: Columns і Filter — одна кнопка Filters, що
+           відкриває дровер. Усередині — фільтри і вибір колонок. -->
+      <div class="fdr-back" id="fdr-back"></div>
+      <aside class="fdr" id="fdr" role="dialog" aria-label="Filters">
+        <div class="fdr-h">
+          <div class="fdr-t">Filters</div>
+          <button class="modal-close" type="button" id="fdr-close" aria-label="Close">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div class="fdr-b" id="fdr-b"></div>
+        <div class="fdr-f">
+          <button class="btn-text" type="button" id="fdr-clear">Clear all</button>
+          <button class="btn-primary" type="button" id="fdr-done">Done</button>
+        </div>
+      </aside>
       <div class="sel-bar" id="sel-bar" role="region" aria-label="Selected entries">
         <span class="sel-n" id="sel-n"></span>
         <span class="sel-what" id="sel-what"></span>
@@ -1235,6 +1452,10 @@
           <button class="btn-primary" type="button" id="sel-approve">Review &amp; approve</button>
         </span>
       </div>
+      <!-- D11 (Тетяна, 16 грудня): в Entries вкладки за статусом замість
+           фільтра статусу. Супервайзер починає з Open & Submitted,
+           payroll — з Approved. -->
+      <div class="st-tabs" id="st-tabs" role="tablist" hidden></div>
       <div class="table-card" id="table-card">
         <div class="table-scroll">
           <table id="grid">
@@ -1292,6 +1513,7 @@
 </div>
 
 <div class="cell-pop" id="cell-pop" role="dialog" aria-label="Hours for this day">
+  <p class="cp-appr" id="cp-appr" hidden>Approved. A change sends it back to Submitted.</p>
   <!-- A site records its time one way or the other, never both: the one
        it does not use is not shown, and the one it derives is read-only. -->
   <div id="cp-times">
@@ -1309,12 +1531,13 @@
     <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.3" stroke="currentColor" stroke-width="1.3"/><path d="M8 7.3v4M8 4.8v.9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
     <span id="cp-err-t"></span>
   </p>
-  <div class="cp-sep">allowance claimed for this day</div>
+  <div class="cp-sep">Allowance</div>
   <div class="cp-alw" id="cp-alw"></div>
   <!-- No Done: the page is in edit mode and Save at the top is the
        commit. What is typed here is kept on the way out. -->
   <div class="cp-foot">
     <button class="btn-text" type="button" id="cp-clear">Clear</button>
+    <button class="btn-primary" type="button" id="cp-done">Done</button>
   </div>
 </div>
 
@@ -1326,17 +1549,94 @@
   <div id="tp-fields"></div>
   <div class="cp-foot">
     <button class="btn-text" type="button" id="tp-clear">Clear</button>
-    <button class="btn-text" type="button" id="tp-done">Done</button>
+    <button class="btn-primary" type="button" id="tp-done">Done</button>
+  </div>
+</div>
+
+<!-- R25: Add task починається з того, ЧИЯ це таска — попап під кнопкою.
+     Супервайзер вибирає воркера (і сайт, якщо їх кілька); суперінтендант
+     ще й супервайзера. Тоді рядок одразу стає у групу воркера, і вже там
+     питають таску. Нічого не стрибає вгору таблиці. -->
+<div class="cell-pop add-pop" id="add-pop" role="dialog" aria-label="Who this task is for">
+  <div class="add-pop-title">Add task</div>
+  <div id="ap-fields"></div>
+  <div class="cp-foot">
+    <button class="btn-text" type="button" id="ap-cancel">Cancel</button>
+    <button class="btn-primary" type="button" id="ap-go" disabled>Add row</button>
   </div>
 </div>
 
 <!-- The By day / By entry switch is gone (19 Nov): By entry is the one
      model now. timesheets-flat.html (By day) is still on disk, unlinked. -->
 
+<div class="modal-backdrop" id="dv-modal">
+  <div class="modal dv-modal" role="dialog" aria-modal="true" aria-labelledby="dv-title">
+    <div class="modal-header">
+      <div class="modal-title" id="dv-title">Day overview</div>
+      <button class="modal-close" type="button" id="dv-close" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="dv-bar" id="dv-bar">
+      <div class="dv-step">
+        <button class="dv-arr" type="button" id="dv-prev" aria-label="Previous day"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M10 3.5L5.5 8l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <span class="dv-date" id="dv-date"></span>
+        <div class="dv-tabs" id="dv-tabs" role="tablist"></div>
+        <button class="dv-arr" type="button" id="dv-next" aria-label="Next day"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M6 3.5L10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <div class="dv-right">
+        <span class="save-state" id="dv-saved" data-state="idle">All changes saved</span>
+        <label class="all-hours">
+          <input type="checkbox" id="dv-all" role="switch" />
+          <span class="sw" aria-hidden="true"></span>
+          <span>All hours</span>
+        </label>
+        <div class="dd-wrap dv-site-wrap">
+          <button class="dd-trigger" type="button" id="dv-site"><span id="dv-site-t"></span>
+            <svg class="dd-caret" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <div class="dd-panel" id="dv-site-menu"></div>
+        </div>
+      </div>
+    </div>
+    <!-- Той самий блок вибраного, що над основною таблицею: вибрати →
+         Review → Approve (Тетяна, 16 грудня: «зроби як основні таблиці»). -->
+    <div class="dv-selwrap">
+      <div class="sel-bar" id="dv-sel" role="region" aria-label="Selected entries">
+        <span class="sel-n" id="dv-sel-n"></span>
+        <span class="sel-what" id="dv-sel-what"></span>
+        <button class="btn-text" type="button" id="dv-sel-clear">Clear</button>
+        <span class="sel-sp">
+          <button class="btn-ghost" type="button" id="dv-sel-back" hidden>Back</button>
+          <button class="btn-primary" type="button" id="dv-sel-go">Review</button>
+        </span>
+      </div>
+    </div>
+    <div class="modal-body dv-body" id="dv-body"></div>
+  </div>
+</div>
+
+<div class="cell-pop task-pop" id="dv-tp" role="dialog" aria-label="Add a task to this day">
+  <div id="dv-tp-fields"></div>
+  <div class="cp-foot">
+    <button class="btn-text" type="button" id="dv-tp-cancel">Clear</button>
+    <button class="btn-primary" type="button" id="dv-tp-done">Done</button>
+  </div>
+</div>
+
+<div class="cell-pop" id="dv-ap" role="dialog" aria-label="Allowance for this day">
+  <div class="ap-t" id="dv-ap-t"></div>
+  <div class="ap-row" id="dv-ap-row"></div>
+  <div class="cp-foot">
+    <button class="btn-text" type="button" id="dv-ap-clear">Clear</button>
+    <button class="btn-primary" type="button" id="dv-ap-done">Done</button>
+  </div>
+</div>
+
 <div class="vp-switch" id="role-switch" role="group" aria-label="Role">
   <span class="sw-label">Role</span>
   <button type="button" data-sup-role="sup" class="on">Supervisor</button>
   <button type="button" data-sup-role="super">Superintendent</button>
+  <button type="button" data-sup-role="pay">Payroll</button>
 </div>
 
 <script src="assets/shell.js"></script>
@@ -1363,7 +1663,13 @@
     return v % 1 === 0 ? String(v) : v.toFixed(1);
   }
 
-  var TODAY = startOfDay(new Date());
+  /* Прототип показує кінець робочого тижня: «сьогодні» — п'ятниця цього
+     тижня, щоб у даних не було годин з майбутнього, а вчорашній день стояв
+     у Entries другим зверху (Тетяна, 16 грудня). У вихідні — як є. */
+  var TODAY = (function () {
+    var t = startOfDay(new Date()), wd = t.getDay();
+    return wd >= 1 && wd <= 4 ? addDays(t, 5 - wd) : t;
+  })();
   function mondayOf(d) { var x = startOfDay(d); return addDays(x, -((x.getDay() + 6) % 7)); }
   var THIS_MON = mondayOf(TODAY);
 
@@ -1438,7 +1744,9 @@
     'SA BHP OLYMPIC DAM': ['Olympic Dam Expansion', 'Shutdown Factory XYZ']
   };
   var ME = 'Rhye, Olivia';
-  var WORKERS = [ME, 'Smith, John', 'Miller, Ava', 'Brown, Olivia', 'Davis, Noah', 'Clark, Emma', 'Baker, Liam'];
+  /* Олівія — та, хто залогінена; апрувити сама себе вона не може, тож
+     у її списку воркер з іншим іменем (Тетяна, 16 грудня). */
+  var WORKERS = [location.hash === '#mine' ? ME : 'Reyes, Marco', 'Smith, John', 'Miller, Ava', 'Brown, Olivia', 'Davis, Noah', 'Clark, Emma', 'Baker, Liam'];
   var STATUSES = ['Draft', 'Submitted', 'Revised', 'Finalised'];
   /* Once a supervisor has submitted a day, or it has been finalised, the
      hours on it are no longer anyone's to change. Draft and Revised are
@@ -1472,10 +1780,16 @@
   /* Who may type is read off the entry's state, not off a page mode.
      The worker stops at Submitted; the supervisor keeps going until the
      entry is approved or finalised. */
+  /* R28 (Стейн, мітинг 16 грудня): Approved не блокує супервайзера —
+     правити можна до Finalised; Finalised ставить payroll, і після нього
+     не править ніхто. Після правки рядок лишається Approved (D9 ще
+     відкрите). Воркер, як і раніше, зупиняється на Submitted. */
   function isLocked(e) {
+    if (state.payroll) return true;
     var s = entryState(e);
-    if (s === 'Approved' || s === 'Finalised') return true;
-    return state.tab === 'mine' && s === 'Submitted';
+    if (s === 'Finalised') return true;
+    if (state.tab === 'mine') return s === 'Submitted' || s === 'Approved';
+    return false;
   }
   var ALLOWANCES = [
     { name: 'Rope Allowance',   type: 'amount' },
@@ -1787,9 +2101,10 @@
   var MAX_GROUPS = 2;
   var state = {
     tab: MINE ? 'mine' : 'team',
-    mode: 'list',
+    mode: 'period',
     q: '',
     range: 'week',
+    etab: 'open',
     editing: true,                       // always: there is no edit mode
     /* Nothing is grouped to begin with — the table is a flat list until
        somebody asks for it to be otherwise. */
@@ -1807,7 +2122,7 @@
   var alwSplit = Object.create(null);
 
   var collapsed = Object.create(null);
-  function showAll() { return state.allHours || state.reviewing; }
+  function showAll() { return state.allHours || state.reviewing || state.payroll; }
   var draft = Object.create(null);   // 'entryId|date' -> hours typed and not yet saved
   var pending = [];        // rows added but not yet saved
   var justAdded = null;    // the row added last, so it can be found
@@ -1924,6 +2239,30 @@
     var m = addDays(mondayOf(TODAY), -7 * n);
     return { from: iso(m), to: iso(addDays(m, 6)) };
   }
+  /* D11: вкладка Entries, до якої належить рядок. */
+  function etabOf(e) {
+    var st = entryState(e);
+    return st === 'Approved' ? 'approved' : st === 'Finalised' ? 'finalised' : 'open';
+  }
+  var noTab = false;
+  var ETABS = [['open', 'Open & Submitted'], ['approved', 'Approved'], ['finalised', 'Finalised']];
+  function etabCounts() {
+    noTab = true;
+    var n = { open: 0, approved: 0, finalised: 0 };
+    try { rows().forEach(function (e) { if (!e.isNew) n[etabOf(e)]++; }); } finally { noTab = false; }
+    return n;
+  }
+  function renderEtabs() {
+    var on = state.mode === 'list' && view !== 'day';
+    el('st-tabs').hidden = !on;
+    if (!on) return;
+    var n = etabCounts();
+    el('st-tabs').innerHTML = ETABS.map(function (t) {
+      return '<button type="button" role="tab" class="st-tab' + (t[0] === state.etab ? ' on' : '') + '" data-etab="' + t[0] + '"' +
+        ' aria-selected="' + (t[0] === state.etab) + '"' + (state.reviewing ? ' disabled' : '') + '>' +
+        Shell.esc(t[1]) + '<span class="st-n">' + n[t[0]] + '</span></button>';
+    }).join('');
+  }
   function bounds() {
     if (state.range === 'week') return weekBounds(0);
     if (state.range === 'lastweek') return weekBounds(1);
@@ -1954,7 +2293,14 @@
      the workers, not the tasks. (R19) */
   function MY_SUP_() { return state.asSup || HOME_SUP; }
   var MY_SUP = HOME_SUP;                      // read by the seeding above
-  function foreign(e) { return !e.isNew && e.sup !== MY_SUP_(); }
+  /* Чуже — або інший сайт, або той самий сайт під іншим супервайзером. */
+  function elseWhere(e) {
+    return (SUPS[e.site] || []).indexOf(MY_SUP_()) === -1 ? 'another site' : 'another supervisor';
+  }
+  function bookedWhere(e) {
+    return elseWhere(e) === 'another site' ? 'Booked on another site' : 'Booked under another supervisor';
+  }
+  function foreign(e) { return !state.payroll && !e.isNew && e.sup !== MY_SUP_(); }
 
   function rows() {
     var b = bounds(), q = state.q.toLowerCase();
@@ -1967,7 +2313,9 @@
          for, and forced on while approving. (R16, R17) */
       if (foreign(e) && !showAll()) return false;
       if (b && (e.date < b.from || e.date > b.to)) return false;
-      if (anyOn(state.filters.status) && !state.filters.status[entryState(e)]) return false;
+      if (state.mode === 'list') {
+        if (!noTab && etabOf(e) !== state.etab) return false;
+      } else if (anyOn(state.filters.status) && !state.filters.status[entryState(e)]) return false;
       if (anyOn(state.filters.sup) && !state.filters.sup[e.sup]) return false;
       if (!q) return true;
       return columns().concat(groups().map(field)).some(function (f) {
@@ -2052,13 +2400,16 @@
     return 'Open';                       // Draft and Revised are still the worker's
   }
   function isClosed(e) { var s = entryState(e); return s === 'Approved' || s === 'Finalised'; }
+  /* Що можна вибрати. Супервайзер вибирає ще не апрувнуте, щоб апрувнути;
+     payroll — апрувнуте, щоб фіналізувати (R23). */
+  function actable(e) { return state.payroll ? entryState(e) === 'Approved' : !isClosed(e); }
 
   /* A row still being added has nothing to approve yet, and a closed one
      is out of the running. */
   function unitsIn(list) {
     var out = [];
     list.forEach(function (e) {
-      if (e.isNew || isClosed(e)) return;
+      if (e.isNew || !actable(e)) return;
       out.push({ key: e.id, worker: e.worker, date: e.date, site: e.site, e: e });
     });
     return out;
@@ -2108,11 +2459,28 @@
      the margin says why: a tick for approved, a lock for finalised. */
   function allClosed(list) {
     var n = 0, shut = 0;
-    list.forEach(function (e) { if (e.isNew) return; n++; if (isClosed(e)) shut++; });
+    list.forEach(function (e) { if (e.isNew) return; n++; if (!actable(e)) shut++; });
     return n > 0 && n === shut;
   }
+  /* Блідий рядок — тільки Finalised: його вже не править ніхто. Approved
+     після R28 править супервайзер, тож він виглядає як звичайний рядок,
+     лише галочка вимкнена (апрувити вже нічого) і чип Approved. */
+  function allFinal(list) {
+    var n = 0, fin = 0;
+    list.forEach(function (e) { if (e.isNew) return; n++; if (entryState(e) === 'Finalised') fin++; });
+    return n > 0 && n === fin;
+  }
+  /* R27: у review дочірній рядок тільки читають — його галочка вимкнена
+     й показує те саме, що в батьківського рядка. */
+  var kidParent = null;
+  function kidPick(parentSet) {
+    var st = pickState(parentSet);
+    return '<td class="col-pick"><span class="chk' + (st === 'all' ? ' checked' : st === 'some' ? ' indeterminate' : '') +
+      ' disabled kid-follow" aria-disabled="true" data-tip="Follows the task above"></span></td>';
+  }
   function closedCell() {
-    return '<td class="col-pick"><span class="chk disabled" aria-disabled="true"></span></td>';
+    return '<td class="col-pick"><span class="chk disabled" aria-disabled="true"' +
+      (state.payroll ? ' data-tip="Only approved hours can be finalised"' : '') + '></span></td>';
   }
   function pickCellFor(list) {
     if (allClosed(list)) return closedCell(list);
@@ -2208,26 +2576,37 @@
   /* Скільки воркер має за день: у мене і в інших воркспейсах. Одна
      правда для Period і Entries — хайлайт не може казати різне. */
   function dayLoad(who, d) {
-    var mine = 0, ext = 0;
+    var mine = 0, ext = 0, sites = Object.create(null);
     ENTRIES.forEach(function (x) {
       if (x.worker !== who || x.date !== d) return;
       var h = Number(x.hours) || 0;
+      if (h) sites[x.site] = 1;
       if (x.sup === MY_SUP_()) mine += h; else ext += h;
     });
-    return { mine: mine, ext: ext, t: mine + ext, two: !!(mine && ext),
+    /* «Sites» — лише коли сайтів справді кілька. Чужі години на тому ж
+       сайті — це інший супервайзер, не інший сайт. */
+    var ns = Object.keys(sites).length;
+    var where = !(mine && ext) ? '' : ns > 1 ? ' (' + ns + ' sites)' : ' (2 supervisors)';
+    return { mine: mine, ext: ext, t: mine + ext, two: !!(mine && ext), where: where,
              flag: !!(mine && ext) || mine + ext > LONG_DAY };
   }
   function WD_SHORT(isoDate) { return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][fromIso(isoDate).getDay()]; }
-  function sumRowHtml(span, text, tail) {
+  function moreHtml(text, rest) {
+    var m = String(text).match(/^(.*) (\+\d+ more)(.*)$/);
+    if (!m || !rest) return Shell.esc(text);
+    return Shell.esc(m[1]) + ' <span class="sum-more" data-tip="' + Shell.esc(rest) + '">' + Shell.esc(m[2]) + '</span>' + Shell.esc(m[3]);
+  }
+  function sumRowHtml(span, text, tail, rest) {
     return '<tr class="sum-row"><td colspan="' + span + '">' +
       '<span class="sum-in"><span class="sum-ai">' + ICO_AI + '</span>' +
-      '<span class="sum-lab">Pay attention:</span><span>' + Shell.esc(text) + '</span>' +
+      '<span class="sum-lab">Pay attention:</span><span>' + moreHtml(text, rest) + '</span>' +
       (tail ? '<span class="sum-sep"></span><span>' + Shell.esc(tail) + '</span>' : '') +
       '</span></td></tr>';
   }
   /* «14 h, 12 h +3 more»: два найважчі, решта — числом. */
   function topTwo(list) {
     list.sort(function (a, b) { return b.t - a.t; });
+    topTwo.rest = list.slice(2).map(function (x) { return x.s; }).join(', ');
     return list.slice(0, 2).map(function (x) { return x.s; }).join(', ') +
       (list.length > 2 ? ' +' + (list.length - 2) + ' more' : '');
   }
@@ -2257,8 +2636,6 @@
     })) out.push('Also has hours under another supervisor this day');
     if (e.editedBy && e.editedBy !== e.by)
       out.push('Edited by ' + e.editedBy + ', entered by ' + e.by);
-    if ((e.allowances || []).length)
-      out.push('Allowance claimed — not visible in the cell');
     return out;
   }
 
@@ -2282,10 +2659,33 @@
   function approveNow() {
     var sel = selected();
     if (!sel.length) return;
+    var was = sel.map(function (u) { return [u.e, u.e.status]; });
+    var ids = sel.map(function (u) { return String(u.e.id); });
     sel.forEach(function (u) { u.e.status = 'Approved'; });
     clearPick();
     leaveReview();
-    Shell.snackbar(sel.length + ' entr' + (sel.length === 1 ? 'y' : 'ies') + ' approved');
+    flashRows(ids);
+    Shell.snackbar(sel.length + ' entr' + (sel.length === 1 ? 'y' : 'ies') + ' approved.', {
+      ms: 6000,
+      action: { label: 'Undo', onClick: function () {
+        was.forEach(function (w) { w[0].status = w[1]; });
+        render();
+        flashRows(ids);
+      } }
+    });
+  }
+  /* Після апруву таблиця не стрибає на початок: показуємо щойно
+     апрувнуте і коротко його підсвічуємо — «це сталось від твоєї дії». */
+  function flashRows(ids) {
+    var want = Object.create(null);
+    ids.forEach(function (i) { want[i] = 1; });
+    var hit = [].slice.call(el('grid-body').querySelectorAll('tr[data-eid], tr[data-grp]')).filter(function (tr) {
+      return (tr.getAttribute('data-eid') || tr.getAttribute('data-grp') || '').split(',').some(function (i) { return want[i]; });
+    });
+    if (!hit.length) return;
+    hit[0].scrollIntoView({ block: 'center' });
+    hit.forEach(function (tr) { tr.classList.add('flash-now'); });
+    setTimeout(function () { hit.forEach(function (tr) { tr.classList.remove('flash-now'); }); }, 2100);
   }
 
   /* Rows that were picked open underneath themselves. Done after the
@@ -2309,15 +2709,19 @@
     /* Тетяна, 15 грудня: в approve-моді бачимо all hours. Чужі години —
        кожного вибраного воркера за весь період, а не тільки ті самі дні:
        перетин видно лише на тлі всього тижня. */
+    /* На Entries рядки згруповані за датою, тож «увесь тиждень» розкидав
+       чужі години по інших днях, яких ніхто не вибирав. Там — тільки той
+       самий воркер і день; на Period — увесь тиждень, як вирішено 15-го. */
+    var byDay = state.mode === 'list';
     var want = Object.create(null);
-    selected().forEach(function (u) { want[u.worker] = 1; });
+    selected().forEach(function (u) { want[byDay ? u.worker + '|' + u.date : u.worker] = 1; });
     var byId = Object.create(null);
     ENTRIES.forEach(function (e) { byId[e.id] = e; });
     function relevant(tr) {
       var ids = (tr.getAttribute('data-grp') || tr.getAttribute('data-eid') || '').split(',');
       return ids.some(function (i) {
         var e = byId[i];
-        return e && want[e.worker];
+        return e && want[byDay ? e.worker + '|' + e.date : e.worker];
       });
     }
     rows.forEach(function (tr) {
@@ -2442,7 +2846,7 @@
       var cell = tr.querySelector('td[data-k="task"]');
       if (cell && !cell.hasAttribute('data-tip')) {
         cell.setAttribute('data-tip',
-          e.sup + ' | ' + e.site + ' \u2014 another workspace, shown for comparison only');
+          e.sup + ' | ' + e.site + ' \u2014 ' + elseWhere(e) + ', shown for comparison only');
       }
     });
   }
@@ -2808,7 +3212,8 @@
     /* На кнопці — скільки саме підписуєш, щоб було видно, що вибрано
        (Тетяна, 15 грудня). Якщо вибрано лише allowance — без годин. */
     var selH = sel.reduce(function (n, u) { return n + (Number(hoursOf(u.e)) || 0); }, 0);
-    var lbl = state.reviewing ? 'Approve' + (selH ? ' ' + fmtHours(selH) + ' h' : '') : 'Review';
+    var lbl = state.payroll ? 'Finalise' + (selH ? ' ' + fmtHours(selH) + ' h' : '')
+      : state.reviewing ? 'Approve' + (selH ? ' ' + fmtHours(selH) + ' h' : '') : 'Review';
     el('sel-bar').classList.toggle('open', sel.length > 0);
     document.body.classList.toggle('has-picked', sel.length > 0);
     el('btn-new-task').disabled = sel.length > 0;
@@ -2827,7 +3232,7 @@
     document.body.classList.toggle('locked', state.reviewing);
     if (!sel.length) return;
     var who = Object.create(null), dys = Object.create(null);
-    sel.forEach(function (u) { who[u.worker] = 1; dys[u.worker + '§' + u.date] = 1; });
+    sel.forEach(function (u) { who[u.worker] = 1; dys[u.date] = 1; });
     var list = sel.map(function (u) { return u.e; });
     var nd = Object.keys(dys).length, nw = Object.keys(who).length;
     var alw = allowTally(list);
@@ -2873,10 +3278,15 @@
   /* Плюс читався як «додати рядок», та ще й на червоному. Allowance —
      це гроші поверх годин, тож купюра: ні з чим не плутається і не
      кричить. (Тетяна, 15 грудня) */
-  var ICO_ALW = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">' +
-    '<rect x="1.4" y="3.8" width="13.2" height="8.4" rx="1.6" stroke="currentColor" stroke-width="1.3"/>' +
-    '<circle cx="8" cy="8" r="1.9" stroke="currentColor" stroke-width="1.3"/>' +
-    '<path d="M4 8h0.01M12 8h0.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  /* 16 грудня: тимчасово знову рука з монетами — так само, як у My
+     Timesheets. Шортлист (рука, монети, чек) — allowance-icon-options.html,
+     рішення D10 відкрите. Наталія 15 грудня казала, що руку на малому
+     розмірі не видно. */
+  var ICO_ALW = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/>' +
+    '<path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/>' +
+    '<path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/></svg>';
   /* ─── Матрьошка allowance (Наталія, 15 грудня) ──────────────────────
      «От у тебе є випадаючий список, там, де Partly Approved. А можна таку
      штуку додати ще до allowance… щоб ця штука теж відкривалася і щоб це
@@ -2907,12 +3317,13 @@
       (open ? 'Fold back into one line' : 'Hours and allowance, each with its own tick') + '">' +
       CARET + '<span class="alw-btn-in">' + inner + '</span></button>';
   }
+  /* Підпис дочірньої лінії — її тип: Hours або Allowance. Яке саме
+     allowance — у комірках дня (Тетяна, 16 грудня). */
   function alwKidLabel(kind, set) {
     if (kind === 'hrs') return '<span class="alw-lbl">Hours</span>';
     var all = [];
     set.forEach(function (x) { all = all.concat(x.allowances || []); });
-    return '<span class="alw-lbl" data-tip="Allowance &mdash; ' + Shell.esc(allowTip(all)) + '">' +
-      Shell.esc(alwNames(set).join(', ') || 'Allowance') +
+    return '<span class="alw-lbl" data-tip="Allowance &mdash; ' + Shell.esc(allowTip(all)) + '">Allowance' +
       '<span class="alw-ico">' + ICO_ALW + '</span></span>';
   }
   /* Allowance-лінія показує сам allowance, а не прочерк: у днях — значок
@@ -2922,11 +3333,8 @@
     set.forEach(function (x) { if (x.date === key) a = a.concat(x.allowances || []); });
     var cls = 'col-day alw-day' + (key === iso(TODAY) ? ' tdy' : '');
     if (!a.length) return '<td class="' + cls + '"><span class="alw-box"><span class="cell-empty">&mdash;</span></span></td>';
-    var q = 0;
-    a.forEach(function (x) { if (x.type === 'amount') q += Number(x.qty) || 0; });
-    return '<td class="' + cls + '" data-tip="' + Shell.esc(allowTip(a)) + '">' +
-      '<span class="alw-box"><span class="alw-val"><span class="alw-ico">' + ICO_ALW + '</span>' +
-      (q ? '<span>' + fmtHours(q) + '</span>' : '') + '</span></span></td>';
+    /* Назва — у самій комірці, завжди, не лише в review. */
+    return '<td class="' + cls + '">' + alwText(a) + '</td>';
   }
   var ALW_RANK = { Draft: 0, Open: 0, Revised: 1, Submitted: 2, Approved: 3, Finalised: 3 };
   /* Статус головного рядка — того, хто з двох відстає: саме він каже,
@@ -2949,8 +3357,16 @@
     if (!a.length) return '';
     return '<span class="alw-mark tot-alw" data-tip="Allowance &mdash; ' + Shell.esc(allowTip(a)) + '">' + ICO_ALW + '</span>';
   }
+  function alwText(list) {
+    return '<span class="alw-txt">' + (list || []).map(function (x) {
+      return '<span>' + Shell.esc(x.name + (x.type === 'amount' && x.qty ? ' ' + x.qty : '')) + '</span>';
+    }).join('') + '</span>';
+  }
   function alwMark(c) {
     if (!c.a || !c.a.length) return '';
+    /* R29 (Стейн, 16 грудня): у review allowance видно текстом — яке і
+       скільки; у комірці їх може бути кілька. */
+    if (state.reviewing && !(Number(c.h) > 0)) return alwText(c.a);
     return '<span class="alw-mark" data-tip="Allowance &mdash; ' + Shell.esc(allowTip(c.a)) + '">' + ICO_ALW + '</span>';
   }
 
@@ -3071,7 +3487,7 @@
       (justSaved[k] ? ' c-saved' : '') + (bad ? ' c-cap' : '');
     var fig = '<span class="cfig">' +
       (v > 0 ? fmtHours(v) : '<span class="cell-empty">&mdash;</span>') + '</span>';
-    var marks = alwMark({ a: alwOverride || c.a || [] });
+    var marks = alwMark({ a: alwOverride || c.a || [], h: c.h });
     if (liveCell === k && !lock) {
       var over = workerDayTotal(e.worker, d) > DAY_CAP;
       return '<td class="' + td + '"><input class="hr-cell' + (over ? ' over' : '') +
@@ -3079,7 +3495,7 @@
         Shell.esc(k) + '" value="' + (v > 0 ? fmtHours(v) : '') + '" /></td>';
     }
     if (alien) {
-      return '<td class="' + td + '" data-tip="Booked in another workspace \u2014 read only">' +
+      return '<td class="' + td + '" data-tip="' + bookedWhere(e) + ' \u2014 read only">' +
         '<span class="hr-view locked"><span class="cnum">' + fig + '</span>' + marks + '</span></td>';
     }
     if (lock) {
@@ -3094,9 +3510,11 @@
     var st = '', stTip = '';
     if (state.mode === 'period' && owns && !e.isNew && v > 0) {
       var es = entryState(e);
-      /* Позначка лише на тому, що чекає підпису; Open — без позначки. */
-      st = es === 'Submitted' ? '<span class="cm-st">' + stMark('Submitted') + '</span>' : '';
-      stTip = es === 'Submitted' ? 'Submitted — ready to approve' : 'Open — not submitted yet';
+      /* Позначка на тому, що чекає підпису, і на вже підписаному (його
+         тепер теж можна правити — R28); Open — без позначки. */
+      st = es === 'Submitted' || es === 'Approved' ? '<span class="cm-st">' + stMark(es) + '</span>' : '';
+      stTip = es === 'Submitted' ? 'Submitted — ready to approve'
+        : es === 'Approved' ? 'Approved — still editable until finalised' : 'Open — not submitted yet';
     }
     var tipTxt = bad ? bad.msg : stTip;
     return '<td class="' + td + '"' + (tipTxt ? ' data-tip="' + Shell.esc(tipTxt) + '"' : '') + '>' +
@@ -3280,7 +3698,7 @@
     return '<button class="hr-cell' + (changed ? ' changed' : '') + (lock ? ' locked' : '') +
       (dayOver ? ' over' : '') +
       '" type="button" data-cell="' + k + '"' + (lock ? ' disabled data-tip="' + (foreign(e)
-        ? 'Booked in another workspace \u2014 read only' : entryState(e) + ' — hours can no longer be changed') + '"' : '') + '>' +
+        ? bookedWhere(e) + ' \u2014 read only' : entryState(e) + ' — hours can no longer be changed') + '"' : '') + '>' +
       alwMark(c) +
       (st.icon && !(state.mode === 'period' && dayHasStatus())
         ? '<span class="hr-st st-' + String(e.status).toLowerCase() + '">' + st.icon + '</span>' : '') +
@@ -3313,6 +3731,8 @@
   var PICKABLE = { date: 1, site: 1, sup: 1, worker: 1, project: 1 };
   function isPick(e, k) {
     if (!e.isNew) return false;
+    /* Уже сказане в попапі Add task — не питання, а відповідь (R25). */
+    if (e.given && e.given[k]) return false;
     if (k === 'worker') return state.tab !== 'mine';
     return !!PICKABLE[k];
   }
@@ -3442,6 +3862,7 @@
         return '<th class="col-day' + (t ? ' tdy' : '') + '"' +
           (tip ? ' data-tip="' + Shell.esc(tip) + '"' : '') + '>' +
           '<span class="day-head' + (t ? ' is-today' : '') + '">' +
+          /* D7: Day — у перемикачі; дата в шапці Period більше не кнопка (Тетяна, 16 грудня). */
           '<span class="dnum">' + DOW[d.getDay()] + ' ' + d.getDate() + '</span>' +
           '<span class="dtot' + (over ? ' over' : '') + '">' + (st ? stMark(st) : '') +
           (tot > 0 ? fmtHours(tot) + ' h' : '<span class="cell-empty">&mdash;</span>') +
@@ -3516,13 +3937,15 @@
       var splittable = hrsSet.length && alwSet.length &&
         !group.some(function (x) { return foreign(x); });
       var splitKey = taskKey(e);
-      var openSplit = splittable && !!alwSplit[splitKey];
+      /* R27 (Стейн, 16 грудня): у review кожна таска з allowance
+         розгорнута сама і без шеврона — видно все, що апрувиш. */
+      var openSplit = splittable && (state.reviewing || !!alwSplit[splitKey]);
 
       function childRow(label, set, kind) {
         return '<tr data-grp="' + Shell.esc(set.map(function (x) { return x.id; }).join(',')) +
-            '" class="alw-child' + (allClosed(set) ? ' appr' : '') +
+            '" class="alw-child' + (allFinal(set) ? ' appr' : '') +
             (set.some(function (x) { return picked[keyOf(x)]; }) ? ' picked' : '') + '">' +
-          (allClosed(set) ? closedCell(set) : pickCellFor(set)) +
+          (state.reviewing ? kidPick(group) : allClosed(set) ? closedCell(set) : pickCellFor(set)) +
           cols.map(function (c, i) {
             return '<td class="col-lead' + (i === cols.length - 1 ? ' last' : '') +
               '" data-k="' + (i === cols.length - 1 ? 'task' : (cols[i] ? cols[i].k : '')) +
@@ -3549,7 +3972,7 @@
       })('<tr data-eid="' + Shell.esc(e.id) + '" data-grp="' +
           Shell.esc(group.map(function (x) { return x.id; }).join(',')) + '" class="' +
           (fresh ? 'new-row' : '') + (isJust ? ' just-added' : '') +
-          (allClosed(group) ? ' appr' : '') +
+          (allFinal(group) ? ' appr' : '') +
           (splittable ? ' alw-parent' + (openSplit ? '' : ' collapsed') : '') +
           /* A task row reads as picked when its own entries are, so the
              review can open underneath it the way it does on entries.
@@ -3567,7 +3990,7 @@
             /* The site under the task: a worker can have the same work
                order on two sites, and the rows told apart by nothing else. */
             html = fresh ? taskBtn(fresh) : taskName(e.task, e.site);
-            if (!fresh && splittable) html = alwCaret(splitKey, openSplit, html);
+            if (!fresh && splittable && !state.reviewing) html = alwCaret(splitKey, openSplit, html);
           } else if (fresh && isPick(fresh, c.k)) {
             html = pickCell(fresh, c);
           }
@@ -3575,7 +3998,10 @@
             '" data-k="' + (i === cols.length - 1 ? 'task' : (cols[i] ? cols[i].k : '')) +
             '" style="left:' + offs[i] + 'px">' + html + '</td>';
         }).join('') +
-        (noAlwInDays = !fresh && splittable, '') +
+        /* Згорнута головна: значок allowance і в дні, поруч із годинами —
+           як у спеці matryoshka §3 (Тетяна, 16 грудня). Розгорнута —
+           день уже показує allowance-лінія під нею. */
+        (noAlwInDays = !fresh && splittable && openSplit, '') +
         ds.map(function (d) { return dayCell(group, d); }).join('') +
         (noAlwInDays = false, '') +
         '<td class="num col-hrs">' + totAlw(group) + fmtHours(total) + '</td>' + actCell(fresh || e, null, fresh ? null : group) + '</tr>');
@@ -3611,7 +4037,7 @@
            2 workspaces»). */
         if ((ext && mine) || mine + ext > LONG_DAY) {
           over.push({ t: mine + ext, s: fmtHours(mine + ext) + ' h on ' + dayLabelShort(d) +
-            (ext && mine ? ' (2 workspaces)' : '') });
+            L.where });
         }
       });
       /* Прапорець «менше норми» вимкнено: норми в даних немає, WEEK_NORM —
@@ -3627,6 +4053,7 @@
       over.sort(function (a, b) { return b.t - a.t; });
       if (over.length) bits.push(over.slice(0, 2).map(function (x) { return x.s; }).join(', ') +
         (over.length > 2 ? ' +' + (over.length - 2) + ' more' : ''));
+      bits.rest = over.slice(2).map(function (x) { return x.s; }).join(', ');
       bits.week = week;
       return bits;
     }
@@ -3640,14 +4067,14 @@
       /* Без приводу рядка немає. Рядок під кожним воркером, який у
          більшості випадків каже «все нормально», перестають читати —
          і тоді він не спрацьовує там, де справді треба. */
-      if (!bits.length) return '';
-      return sumRowHtml(span, bits.join(' '), fmtHours(bits.week) + ' h this week');
+      if (!bits.length || state.payroll) return '';
+      return sumRowHtml(span, bits.join(' '), fmtHours(bits.week) + ' h this week', bits.rest);
     }
 
     function headRow(node, depth, key, open) {
       var total = sumOf(counted(node.rows));
       return '<tr class="g-row d' + depth + (open ? '' : ' collapsed') +
-          (allClosed(node.rows) ? ' appr' : '') + '"' +
+          (allFinal(node.rows) ? ' appr' : '') + '"' +
           (depth === 1 ? ' data-key="' + Shell.esc(key) + '"' : '') + '>' +
         pickCellFor(node.rows) +
         cols.map(function (c, i) {
@@ -3661,7 +4088,9 @@
           } else if (i > depth - 1 && i < lead.length) {
             html = '<span class="g-tally-in">' + tally(node.rows, cols[i]) + '</span>';
           } else if (i === cols.length - 1) {
-            html = '<span class="g-tally-in">' + tally(counted(node.rows), field('task')) + '</span>';
+            html = '<span class="g-tally-in">' + tally(state.reviewing
+              ? node.rows.filter(function (e) { return picked[keyOf(e)] === true || foreign(e); })
+              : node.rows, field('task')) + '</span>';
           }
           return '<td class="col-lead' + (i === cols.length - 1 ? ' last' : '') +
             '" style="left:' + offs[i] + 'px">' + html + '</td>';
@@ -3746,11 +4175,11 @@
      cannot be deleted — that would undo an approval by the back door. */
   function delBtn(group, off) {
     if (!group || !group.length) return '';
-    var shut = group.some(function (x) { return isClosed(x); });
+    var shut = group.some(function (x) { return entryState(x) === 'Finalised'; });
     var what = state.mode === 'period' ? 'this task' : 'this entry';
     return '<button class="row-act row-drop" type="button" data-del="' +
       group.map(function (x) { return x.id; }).join(',') + '" aria-label="Delete ' + what + '"' +
-      (shut ? ' data-tip="Has approved or finalised hours — can\u2019t be deleted" disabled'
+      (shut ? ' data-tip="Has finalised hours — can\u2019t be deleted" disabled'
             : ' data-tip="Delete ' + what + '"' + off) + '>' + ICO_BIN + '</button>';
   }
 
@@ -3758,7 +4187,7 @@
     /* У перегляді рядок тільки читають і підписують. Дублювати,
        видаляти чи дописувати тут нічого — колонку лишаємо порожньою,
        щоб у неї став значок деталей. */
-    if (state.reviewing) return '<td class="col-act"></td>';
+    if (state.reviewing || state.payroll) return '<td class="col-act"></td>';
     /* Чужий рядок не дублюють і не видаляють — він не твій. */
     if (e && !e.isNew && (group || [e]).every(foreign)) return '<td class="col-act"></td>';
     var out = '';
@@ -3842,7 +4271,7 @@
          for the pair and not for the row it happens to sit on. */
       var mates = !e.isNew && list.filter(function (x) { return !x.isNew && keyOf(x) === keyOf(e); });
       return '<tr data-eid="' + Shell.esc(e.id) + '" class="' + (e.isNew ? 'new-row' : '') +
-          (e.id === justAdded ? ' just-added' : '') + (done ? ' appr' : '') +
+          (e.id === justAdded ? ' just-added' : '') + (done && allFinal([e]) ? ' appr' : '') +
           (!e.isNew && !done && picked[keyOf(e)] ? ' picked' : '') + '">' +
         (e.isNew ? '<td class="col-pick"></td>' : done ? closedCell([e]) : pickCellFor(mates)) +
         lead.map(function (c, i) {
@@ -3854,7 +4283,7 @@
           return leadCell(i, '');
         }).join('') +
         rest.map(function (c) {
-          if (c.k === 'hours') return cellTd(e, undefined, 'col-hrs col-edit');
+          if (c.k === 'hours') return cellTd(e, undefined, 'col-hrs col-edit', alwOnly(e) ? [] : undefined);
           var cls = (c.num ? 'num' : '');
           var tip = c.k === 'task' ? ' data-tip="' + Shell.esc(c.label + ' — ' + c.get(e)) + '"' : '';
           return '<td class="' + cls + '" data-k="' + c.k + '"' + tip + '>' + cellHtml(e, c) + '</td>';
@@ -3894,9 +4323,9 @@
     }
     function kidRow(x, kind) {
       var done = isClosed(x);
-      return '<tr data-eid="' + Shell.esc(x.id) + '" class="alw-child' + (done ? ' appr' : '') +
+      return '<tr data-eid="' + Shell.esc(x.id) + '" class="alw-child' + (done && allFinal([x]) ? ' appr' : '') +
           (!done && picked[keyOf(x)] ? ' picked' : '') + '">' +
-        (done ? closedCell([x]) : pickCellFor([x])) +
+        (state.reviewing && kidParent ? kidPick(kidParent) : done ? closedCell([x]) : pickCellFor([x])) +
         lead.map(function (c, i) { return leadCell(i, ''); }).join('') +
         rest.map(function (c) {
           if (c.k === 'task') return '<td class="alw-kid-task" data-k="task">' + alwKidLabel(kind, [x]) + '</td>';
@@ -3909,8 +4338,13 @@
     }
     function pairRows(p) {
       if (p.e) return [entryRow(p.e)];
+      /* R26 (Стейн, 16 грудня): «maybe here would work better if they're
+         just separate rows. This is just a flat table». Рядок годин і
+         рядки allowance тієї самої таски стоять поруч, кожен зі своєю
+         галочкою; матрьошки в Entries немає. */
+      return [entryRow(p.h)].concat(p.a.map(entryRow));
       var h = p.h, as = p.a, set = [h].concat(as);
-      var key = 'E\u00a7' + h.id, open = !!alwSplit[key];
+      var key = 'E\u00a7' + h.id, open = state.reviewing || !!alwSplit[key];
       shown += set.length;
       var done = allClosed(set);
       var anyPick = set.some(function (x) { return picked[keyOf(x)]; });
@@ -3918,20 +4352,22 @@
       as.forEach(function (a) { allA = allA.concat(a.allowances || []); });
       var res = ['<tr data-eid="' + Shell.esc(h.id) + '" data-grp="' +
           Shell.esc(set.map(function (x) { return x.id; }).join(',')) +
-          '" class="alw-parent' + (open ? '' : ' collapsed') + (done ? ' appr' : '') +
+          '" class="alw-parent' + (open ? '' : ' collapsed') + (done && allFinal(set) ? ' appr' : '') +
           (!done && !open && anyPick ? ' picked' : '') + '">' +
         (done ? closedCell(set) : pickCellFor(set)) +
         lead.map(function (c, i) { return leadCell(i, ''); }).join('') +
         rest.map(function (c) {
           if (c.k === 'hours') return cellTd(h, undefined, 'col-hrs col-edit', allA);
-          if (c.k === 'task') return '<td data-k="task">' + alwCaret(key, open, cellHtml(h, c)) + '</td>';
+          if (c.k === 'task') return '<td data-k="task">' + (state.reviewing ? cellHtml(h, c) : alwCaret(key, open, cellHtml(h, c))) + '</td>';
           if (c.k === 'status') return '<td data-k="status">' + statusChip(entryState(laggard(set))) + '</td>';
           if (c.k === 'allow') return '<td data-k="allow">' + allowHtml({ allowances: allA }) + '</td>';
           return '<td class="' + (c.num ? 'num' : '') + '" data-k="' + c.k + '">' + cellHtml(h, c) + '</td>';
         }).join('') + actCell(h, null, set) + '</tr>'];
       if (open) {
+        kidParent = set;
         res.push(kidRow(h, 'hrs'));
         as.forEach(function (a) { res.push(kidRow(a, 'alw')); });
+        kidParent = null;
       }
       return res;
     }
@@ -3945,11 +4381,12 @@
         seen[k] = 1;
         var L = dayLoad(e.worker, e.date);
         if (!L.flag || !L.mine) return;
-        var two = L.two ? ' (2 workspaces)' : '';
+        var two = L.where;
         if (g === 'date') hit.push({ t: L.t, s: e.worker + ' ' + fmtHours(L.t) + ' h' + two });
         else if (g === 'worker') hit.push({ t: L.t, s: fmtHours(L.t) + ' h on ' + WD_SHORT(e.date) + two });
       });
-      return hit.length ? sumRowHtml(span, topTwo(hit)) : '';
+      if (state.payroll) return '';
+      return hit.length ? sumRowHtml(span, topTwo(hit), '', topTwo.rest) : '';
     }
 
     /* What a heading row says in a column it is not the heading for. */
@@ -3972,7 +4409,7 @@
         if (top) openKeys.push(key);
 
         out.push('<tr class="g-row d' + depth + (open ? '' : ' collapsed') +
-            (allClosed(node.rows) ? ' appr' : '') + '"' +
+            (allFinal(node.rows) ? ' appr' : '') + '"' +
             (top ? ' data-key="' + Shell.esc(key) + '"' : '') + '>' +
           pickCellFor(node.rows) +
           lead.map(function (c, i) {
@@ -4045,6 +4482,9 @@
     syncCollapseBtn(openKeys);
     el('all-hours').checked = showAll();
     el('all-hours').disabled = state.reviewing;
+    el('btn-export').hidden = state.mode !== 'list';
+    renderEtabs();
+    el('all-hours-wrap').hidden = !!state.payroll;
     el('all-hours-wrap').classList.toggle('locked', state.reviewing);
     el('all-hours-wrap').setAttribute('data-tip', state.reviewing
       ? 'On while you approve: you should see everything your worker booked that day'
@@ -4116,7 +4556,23 @@
   });
   /* Entries already carries every detail in the row, so there is nothing
      to open there — the button approves. Period opens first. (R21) */
+  function finaliseNow() {
+    var sel = selected();
+    if (!sel.length) return;
+    var was = sel.map(function (u) { return [u.e, u.e.status, !!approved[u.e.id]]; });
+    sel.forEach(function (u) { u.e.status = 'Finalised'; });
+    clearPick();
+    render();
+    Shell.snackbar('Finalised ' + sel.length + ' entr' + (sel.length === 1 ? 'y' : 'ies') + '.', {
+      ms: 6000,
+      action: { label: 'Undo', onClick: function () {
+        was.forEach(function (w) { w[0].status = w[1]; if (w[2]) approved[w[0].id] = true; });
+        render();
+      } }
+    });
+  }
   el('sel-approve').addEventListener('click', function () {
+    if (state.payroll) { finaliseNow(); return; }
     if (state.reviewing) approveNow(); else enterReview();
   });
   el('sel-back').addEventListener('click', leaveReview);
@@ -4128,6 +4584,24 @@
       return '<option value="' + Shell.esc(x) + '">' + Shell.esc(x) + '</option>';
     }).join('');
     sel.value = HOME_SUP;
+    /* Видимий вибір — як Date: «Supervisor: ім'я», список із галочкою. */
+    function supSync() {
+      el('sup-value').textContent = sel.value;
+      el('sup-panel').innerHTML = ALL_SUPS.map(function (x) {
+        return '<button class="dd-item' + (x === sel.value ? ' active' : '') + '" type="button" data-sup="' + Shell.esc(x) + '">' +
+          '<svg class="dd-check" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3.5 3.5L13 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+          Shell.esc(x) + '</button>';
+      }).join('');
+    }
+    supSync();
+    el('sup-panel').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-sup]');
+      if (!b) return;
+      sel.value = b.getAttribute('data-sup');
+      supSync();
+      Shell.closeAllDropdowns();
+      sel.dispatchEvent(new Event('change'));
+    });
     sel.addEventListener('change', function () {
       state.asSup = this.value;
       clearPick(); leaveReview();
@@ -4136,17 +4610,75 @@
       b.addEventListener('click', function () {
         [].slice.call(document.querySelectorAll('#role-switch button'))
           .forEach(function (x) { x.classList.toggle('on', x === b); });
-        var isSuper = b.getAttribute('data-sup-role') === 'super';
+        var role = b.getAttribute('data-sup-role'), isSuper = role === 'super';
         el('sup-pick').hidden = !isSuper;
         state.asSup = isSuper ? sel.value : '';
+        /* Payroll працює в Entries: сирі дані, експорт, масовий Finalise. */
+        state.payroll = role === 'pay';
+        el('btn-new-task').hidden = state.payroll;
+        document.body.classList.toggle('payroll', state.payroll);
+        el('page-title').textContent = state.payroll ? 'Timesheets' : 'Supervisor Timesheets';
+        /* Payroll приходить по апрувнуте — з нього й починає. */
+        state.filters.status = Object.create(null);
+        /* D11: payroll починає з Approved, супервайзер — з Open & Submitted. */
+        state.etab = state.payroll ? 'approved' : 'open';
+        if (state.payroll) { if (view === 'day') dvLeave(); setMode('list'); }
         clearPick(); leaveReview();
       });
     });
   })();
 
+  el('st-tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-etab]');
+    if (!b || b.disabled || b.getAttribute('data-etab') === state.etab) return;
+    state.etab = b.getAttribute('data-etab');
+    /* Вибране в іншій вкладці не видно — не підписувати невидиме. */
+    clearPick();
+    collapsed = Object.create(null);
+    unpinAll();
+    render();
+  });
+
+  /* Дровер Filters: ті самі панелі фільтрів і колонок, тільки в дровері. */
+  el('fdr-b').appendChild(el('flt-panel'));
+  el('fdr-b').appendChild(el('cols-panel'));
+  function fdrOpen() { el('fdr').classList.add('open'); el('fdr-back').classList.add('open'); }
+  function fdrClose() { el('fdr').classList.remove('open'); el('fdr-back').classList.remove('open'); }
+  el('flt-trigger').addEventListener('click', function (e) {
+    e.stopImmediatePropagation(); e.stopPropagation();
+    Shell.closeAllDropdowns();
+    fdrOpen();
+  }, true);
+  el('fdr').addEventListener('click', function (e) { e.stopPropagation(); });
+  el('fdr-back').addEventListener('click', fdrClose);
+  el('fdr-close').addEventListener('click', fdrClose);
+  el('fdr-done').addEventListener('click', fdrClose);
+  el('fdr-clear').addEventListener('click', function () { el('flt-clear').click(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && el('fdr').classList.contains('open')) fdrClose(); });
+
+  /* CSV того, що на екрані: ті самі фільтри й пошук, рядок на запис. */
+  el('btn-export').addEventListener('click', function () {
+    var list = rows().filter(function (e) { return !e.isNew; });
+    var head = ['Date', 'Worker', 'Site', 'Supervisor', 'Project', 'Task', 'Status', 'Start', 'Finish', 'Hours', 'Allowances'];
+    var q = function (v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var csv = [head.join(',')].concat(list.map(function (e) {
+      return [e.date, e.worker, e.site, e.sup, e.project, e.task, entryState(e), e.start, e.finish, e.hours,
+        allowTip(e.allowances)].map(q).join(',');
+    })).join('\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = 'timesheets-' + iso(TODAY) + '.csv';
+    if (!window.__noDownload) a.click();
+    Shell.snackbar('Exported ' + list.length + ' entr' + (list.length === 1 ? 'y' : 'ies') + ' as CSV.');
+  });
+
   el('all-hours').addEventListener('change', function () {
     state.allHours = this.checked;
     render();
+    if (this.checked) {
+      document.body.classList.add('flash-foreign');
+      setTimeout(function () { document.body.classList.remove('flash-foreign'); }, 2100);
+    }
   });
   el('sel-clear').addEventListener('click', function () { clearPick(); render(); });
 
@@ -4218,15 +4750,15 @@
   }
   function fltCount() {
     var n = 0;
-    ['status', 'sup'].forEach(function (g) {
+    (state.mode === 'list' ? ['sup'] : ['status', 'sup']).forEach(function (g) {
       for (var k in state.filters[g]) { if (state.filters[g][k]) n++; }
     });
     return n;
   }
   function renderFilters() {
     el('flt-panel').innerHTML =
-      '<div class="gb-head">Status</div>' +
-      STATE_ORDER.map(function (s) { return fltRow('status', s); }).join('') +
+      (state.mode === 'list' ? '' : '<div class="gb-head">Status</div>' +
+        STATE_ORDER.map(function (s) { return fltRow('status', s); }).join('')) +
       '<div class="gb-head">Supervisor</div>' +
       supsInPlay().map(function (s) { return fltRow('sup', s); }).join('');
     var n = fltCount();
@@ -4279,7 +4811,7 @@
     [gbWrap, colsWrap, fltWrap].forEach(function (x) {
       var on = x === w && !x.classList.contains('open');
       x.classList.toggle('open', on);
-      x.querySelector('.gb-trigger').setAttribute('aria-expanded', on ? 'true' : 'false');
+      var t = x.querySelector('.gb-trigger'); if (t) t.setAttribute('aria-expanded', on ? 'true' : 'false');
     });
   }
   el('gb-trigger').addEventListener('click', function (e) { e.stopPropagation(); openOnly(gbWrap); });
@@ -4330,7 +4862,7 @@
   document.addEventListener('click', function () {
     [gbWrap, colsWrap, fltWrap].forEach(function (x) {
       x.classList.remove('open');
-      x.querySelector('.gb-trigger').setAttribute('aria-expanded', 'false');
+      var t = x.querySelector('.gb-trigger'); if (t) t.setAttribute('aria-expanded', 'false');
     });
   });
 
@@ -4354,8 +4886,7 @@
 
   var RANGES = [
     { k: 'week',     label: 'Current week' },
-    { k: 'lastweek', label: 'Last week' },
-    { k: 'all',      label: 'All time' }
+    { k: 'lastweek', label: 'Last week' }
   ];
   var CHECK = '<svg class="dd-check" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3.5 3.5L13 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   el('date-dd-panel').innerHTML = RANGES.map(function (r) {
@@ -4426,6 +4957,8 @@
      reads. A row being filled in is not an error, so it is said in grey. */
   var saveTimer = null;
   function saveState(st, text, tip) {
+    var dvs = el('dv-saved');
+    if (dvs) { dvs.setAttribute('data-state', st); dvs.textContent = text; }
     var box = el('save-state');
     box.setAttribute('data-state', st);
     box.textContent = text;
@@ -4468,6 +5001,23 @@
   /* Writing what was typed into the entries. Not while a cell or a task
      is open — the table redraws on save, and the field somebody is typing
      into would be pulled out from under them. */
+  /* D9 (Тетяна, 16 грудня): правка апрувнутого повертає його в
+     Submitted — його знову видно серед того, що чекає підпису, і його
+     знову можна вибрати й апрувнути. */
+  var reopened = [];
+  function reopenIfApproved(e) {
+    if (!e || entryState(e) !== 'Approved') return;
+    e.status = 'Submitted';
+    delete approved[e.id];
+    reopened.push(e);
+  }
+  function tellReopened() {
+    if (!reopened.length) return;
+    var n = reopened.length;
+    reopened = [];
+    Shell.snackbar(n === 1 ? 'Approved entry changed \u2014 it\u2019s back in Submitted to approve again.'
+      : n + ' approved entries changed \u2014 back in Submitted to approve again.', { ms: 6000 });
+  }
   function saveNow() {
     saveTimer = null;
     if (popKey || tpId || liveCell) { saveTimer = setTimeout(saveNow, 450); return; }
@@ -4486,6 +5036,9 @@
       if (!e) return;
       var c = draft[k];
       if (e.date === date) {
+        var was = [String(e.hours), e.start || '', e.finish || '', JSON.stringify(e.allowances || [])].join('|');
+        var now = [String(c.h), c.s || '', c.f || '', JSON.stringify(c.a || [])].join('|');
+        if (was !== now) reopenIfApproved(e);
         e.hours = c.h; e.start = c.s; e.finish = c.f; e.allowances = c.a || [];
         return;
       }
@@ -4498,6 +5051,7 @@
     });
     draft = Object.create(null); pending = []; justAdded = null;
     render();
+    tellReopened();
   }
 
   /* ─── One cell ──────────────────────────────────────────────────────
@@ -4598,6 +5152,7 @@
     el('cp-f').value = c.f || '';
     popCell = btn;
     el('cp-err').hidden = true;
+    el('cp-appr').hidden = !(e && e.date === date && entryState(e) === 'Approved');
 
     var r = btn.getBoundingClientRect();
     pop.classList.add('open');
@@ -4654,6 +5209,10 @@
       return v.name === y[i].name && v.type === y[i].type && (v.qty || 0) === (y[i].qty || 0);
     });
   }
+  /* Done — те саме, що клік повз попап: зберегти й закрити. */
+  document.addEventListener('click', function (ev) {
+    if (ev.target.closest('#cp-done')) { ev.stopPropagation(); commitCell(); }
+  }, true);
   function commitCell() {
     if (!popKey) return;
     var period = entryModeFor(popSite) === 'period';
@@ -4939,7 +5498,102 @@
       if (first) first.focus();
     }, 0);
   }
-  el('btn-new-task').addEventListener('click', function () { addInlineRow(null, null); });
+  /* ─── R25: whose task, before which task ───────────────────────── */
+  var apop = el('add-pop');
+  var ap = null;   // { worker, site, sup }
+  function crewOf(sup) {
+    var seen = Object.create(null), out = [];
+    ENTRIES.forEach(function (e) {
+      if (e.sup === sup && !seen[e.worker]) { seen[e.worker] = 1; out.push(e.worker); }
+    });
+    WORKERS.forEach(function (w) { if (!seen[w] && w !== ME) { seen[w] = 1; out.push(w); } });
+    return out.sort();
+  }
+  function sitesOf(sup) {
+    return SITES.filter(function (x) { return (SUPS[x] || []).indexOf(sup) !== -1; });
+  }
+  function apSelect(k, label, opts, cur, off) {
+    return '<label class="tp-fld"><span class="tp-lab">' + label + '</span>' +
+      '<select class="cell-input' + (cur ? '' : ' need') + '" data-ap="' + k + '"' + (off ? ' disabled' : '') + '>' +
+      '<option value="">Select\u2026</option>' +
+      opts.map(function (v) {
+        return '<option' + (v === cur ? ' selected' : '') + '>' + Shell.esc(v) + '</option>';
+      }).join('') + '</select></label>';
+  }
+  function renderAddPop() {
+    var sup = state.asSup ? ap.sup : MY_SUP_();
+    var html = '';
+    /* Суперінтендант додає за будь-якого супервайзера; якщо не за того,
+       чий зараз вид, — вид перемикається на нього (Стейн, 16 грудня). */
+    if (state.asSup) html += apSelect('sup', 'Supervisor', ALL_SUPS, ap.sup);
+    /* Спершу воркер — про нього супервайзер і думає; сайт лише тоді,
+       коли їх у супервайзера кілька. */
+    html += apSelect('worker', 'Worker', sup ? crewOf(sup) : [], ap.worker, !sup);
+    var sites = sup ? sitesOf(sup) : [];
+    if (sites.length === 1) ap.site = sites[0];
+    if (sites.length > 1 || state.asSup) html += apSelect('site', 'Site', sites, ap.site, !sup);
+    el('ap-fields').innerHTML = html;
+    el('ap-go').disabled = !(sup && ap.site && ap.worker);
+  }
+  function openAddPop() {
+    if (popKey) commitCell();
+    closeTaskPop();
+    ap = { worker: '', site: '', sup: state.asSup ? state.asSup : '' };
+    apop.classList.add('open');
+    renderAddPop();
+    var b = el('btn-new-task').getBoundingClientRect();
+    apop.style.top = (b.bottom + 6) + 'px';
+    apop.style.left = Math.max(8, b.right - apop.offsetWidth) + 'px';
+    var first = apop.querySelector('select:not(:disabled)');
+    if (first) first.focus();
+  }
+  function closeAddPop() { apop.classList.remove('open'); ap = null; }
+  el('ap-fields').addEventListener('change', function (ev) {
+    var sel = ev.target.closest('[data-ap]');
+    if (!sel || !ap) return;
+    var k = sel.getAttribute('data-ap');
+    ap[k] = sel.value;
+    if (k === 'sup') { ap.site = ''; ap.worker = ''; }
+    renderAddPop();
+  });
+  el('ap-cancel').addEventListener('click', closeAddPop);
+  el('ap-go').addEventListener('click', function () {
+    if (!ap) return;
+    var sup = state.asSup ? ap.sup : MY_SUP_();
+    var seed = { worker: ap.worker, site: ap.site, sup: sup };
+    closeAddPop();
+    if (state.asSup && sup !== state.asSup) {
+      state.asSup = sup;
+      el('sup-of').value = sup;
+      clearPick(); leaveReview();
+      Shell.snackbar('Switched to ' + sup + '\u2019s timesheets.');
+    }
+    addInlineRow(seed, null);
+    var row = pending[0];
+    if (row) { row.given = { worker: 1, site: 1, sup: 1 }; render(); }
+  });
+  apop.addEventListener('click', function (e) { e.stopPropagation(); });
+  apop.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.stopPropagation(); closeAddPop(); }
+  });
+  document.addEventListener('click', function (e) {
+    if (ap && !el('btn-new-task').contains(e.target)) closeAddPop();
+  });
+  /* У Day кнопка додає таску в цей день — той самий попап, що «+» у таблиці дня. */
+  el('btn-new-task').addEventListener('click', function (e) {
+    if (view !== 'day') return;
+    e.stopImmediatePropagation();
+    if (dvTp.classList.contains('open')) { dvTpClose(); return; }
+    if (popKey) commitCell();
+    dvTpOpen(this);
+  }, true);
+  el('btn-new-task').addEventListener('click', function () {
+    if (ap) { closeAddPop(); return; }
+    if (state.mode === 'list' && state.etab !== 'open') { state.etab = 'open'; render(); }
+    /* My Timesheets: воркер — це я, питати нема кого. */
+    if (state.tab === 'mine') { addInlineRow(null, null); return; }
+    openAddPop();
+  });
 
   /* A heading already says what it groups by, so a row started from one
      is asked only for what is left. */
@@ -4997,7 +5651,9 @@
        own, which the row asks for in that column. */
     if (state.mode === 'period') {
       var g = groups();
-      var ask = function (k, name) { if (g.indexOf(k) === -1) out.push({ k: k, name: name }); };
+      var ask = function (k, name) {
+        if (g.indexOf(k) === -1 && !(r.given && r.given[k])) out.push({ k: k, name: name });
+      };
       ask('site', 'Site');
       if (state.tab !== 'mine') ask('worker', 'Worker');
       ask('sup', 'Supervisor');
@@ -5102,8 +5758,11 @@
   el('modeswitch').addEventListener('click', function (e) {
     var b = e.target.closest('[data-mode]');
     if (!b) return;
-    var was = state.mode;
-    setMode(b.getAttribute('data-mode'));
+    var was = view, to = b.getAttribute('data-mode');
+    if (to === was) return;
+    if (to === 'day') { dvOpenDay(dvDefaultDate()); return; }
+    if (was === 'day') dvLeave();
+    setMode(to);
     /* 19 Nov: what sits below the switch — search and filters — starts
        clean in the other view. The date and Add task sit beside the
        switch, belong to both views, and stay. */
@@ -5119,18 +5778,694 @@
 
   /* The view is remembered (19 Nov): the supervisor comes back to the one
      they used last, and a reload does not throw it away. */
-  var MODE_KEY = 'opms-supts-mode';
+  /* Period — основний вид і перша вкладка (Тетяна, 16 грудня). Новий
+     ключ, щоб усі, хто бачив Entries першим, почали з Period. */
+  var MODE_KEY = 'opms-supts-mode-2';
+  /* D7 (Тетяна, 16 грудня): Day — третій вид у перемикачі, не попап.
+     Під ним — та сама таблиця Period (state.mode лишається 'period'),
+     просто на екрані замість неї день. */
+  var view = 'period';
   function setMode(m) {
-    state.mode = m === 'period' ? 'period' : 'list';
+    view = m === 'list' ? 'list' : m === 'day' ? 'day' : 'period';
+    state.mode = view === 'list' ? 'list' : 'period';
+    document.body.classList.toggle('view-day', view === 'day');
     el('modeswitch').querySelectorAll('.seg-btn').forEach(function (x) {
-      x.classList.toggle('active', x.getAttribute('data-mode') === state.mode);
+      x.classList.toggle('active', x.getAttribute('data-mode') === view);
     });
-    try { localStorage.setItem(MODE_KEY, state.mode); } catch (err) {}
+    try { localStorage.setItem(MODE_KEY, view); } catch (err) {}
   }
-  try { setMode(localStorage.getItem(MODE_KEY)); } catch (err) {}
+  var bootView = null;
+  try { bootView = localStorage.getItem(MODE_KEY); setMode(bootView === 'day' ? 'period' : bootView); } catch (err) {}
   if (!GROUP_BY_UI) el('gb-wrap').style.display = 'none';
 
   render();
+
+  /* ─── Day overview ──────────────────────────────────────────────────
+     Period, звужений до одного дня і одного сайту: воркери рядками,
+     таски колонками, як їхній Day view, тільки прибраний (Тетяна,
+     16 грудня; wireframes-day-view.html). Дані — ті самі ENTRIES, тож
+     усе, що змінено тут, одразу видно в Period і Entries. Allowance —
+     двома способами під перемикачем у прототипі: у комірці текстом або
+     окремою колонкою поруч зі своєю таскою. */
+  var dv = { open: false, date: '', site: '', all: false, mode: 'cell', review: false, sel: Object.create(null), extra: Object.create(null), extraW: Object.create(null), seq: 0 };
+  var DV_SEP = '\u0001';
+
+  function dvSites(d) {
+    /* Сайт, де цього дня найбільше людей, — першим. */
+    var n = function (s) {
+      var w = Object.create(null);
+      ENTRIES.forEach(function (e) { if (e.date === d && e.site === s && !foreign(e)) w[e.worker] = 1; });
+      return Object.keys(w).length;
+    };
+    var has = OWN_SITES.filter(function (s) { return n(s); }).sort(function (a, b) { return n(b) - n(a); });
+    return has.concat(OWN_SITES.filter(function (s) { return has.indexOf(s) === -1; }));
+  }
+  /* Тетяна, 16 грудня: у Day немає вибору сайту — це всі мої години за
+     день (чи завжди один сайт на супервайзера — питання до Стейна). */
+  function dvOwnAll() {
+    return ENTRIES.filter(function (e) { return e.date === dv.date && !foreign(e); });
+  }
+  /* Те, що на екрані: фільтри з дровера і пошук. */
+  function dvPass(e) {
+    if (anyOn(state.filters.status) && !state.filters.status[entryState(e)]) return false;
+    if (anyOn(state.filters.sup) && !state.filters.sup[e.sup]) return false;
+    var q = (state.q || '').toLowerCase();
+    return !q || e.worker.toLowerCase().indexOf(q) !== -1 || String(e.task).toLowerCase().indexOf(q) !== -1;
+  }
+  function dvOwn() { return dvOwnAll().filter(dvPass); }
+  /* Сайти, які веде той, чий екран. */
+  function dvMySites() {
+    return Object.keys(SUPS).filter(function (k) { return (SUPS[k] || []).indexOf(MY_SUP_()) !== -1; });
+  }
+  function dvSiteOf(t) {
+    var e = dvOwnAll().filter(function (x) { return x.task === t; })[0];
+    if (e) return e.site;
+    var x = dvExtra().filter(function (y) { return y.task === t && y.site; })[0];
+    return x ? x.site : dv.site;
+  }
+  function dvClean() {
+    /* Порожня комірка, у яку клікнули й нічого не ввели, не лишає запису. */
+    for (var i = ENTRIES.length - 1; i >= 0; i--) {
+      var e = ENTRIES[i];
+      if (!e.dvStub) continue;
+      if (popKey && popKey.indexOf(e.id + '|') === 0) continue;
+      var c = cellOf(e, e.date);
+      if ((c.h === '' || !Number(c.h)) && !(c.a || []).length) ENTRIES.splice(i, 1);
+      else delete e.dvStub;
+    }
+  }
+  function dvExtraW() { return dv.extraW[dv.date] || (dv.extraW[dv.date] = []); }
+  function dvExtra() { return dv.extra[dv.date] || (dv.extra[dv.date] = []); }
+  function dvWorkerState(list) {
+    var st = list.map(entryState);
+    if (!st.length) return 'Open';
+    if (st.every(function (x) { return x === 'Finalised'; })) return 'Finalised';
+    if (st.every(function (x) { return x === 'Approved' || x === 'Finalised'; })) return 'Approved';
+    if (st.indexOf('Submitted') !== -1) return 'Submitted';
+    return 'Open';
+  }
+  function dvPickable(list) { return list.filter(function (e) { return !isClosed(e); }); }
+
+  function dvOpenDay(d) {
+    if (popKey) commitCell();
+    closeTaskPop();
+    dv.open = true; dv.date = d; dv.sel = Object.create(null); dv.review = false;
+    var sites = dvSites(d);
+    if (!dv.site || !ENTRIES.some(function (e) { return e.date === d && e.site === dv.site && !foreign(e); })) dv.site = sites[0];
+    dv.all = el('all-hours').checked;
+    if (state.reviewing) leaveReview();
+    clearPick();
+    setMode('day');
+    el('dv-modal').classList.add('open');
+    render();
+  }
+  /* Вийти з Day у інший вид (перемикач робить решту). */
+  function dvLeave() {
+    if (popKey) commitCell();
+    if (dvApKey) dvApCommit();
+    dvTpClose();
+    dv.open = false; dv.just = null; dv.sel = Object.create(null); dv.review = false;
+    document.body.classList.remove('dv-picked', 'locked');
+    el('dv-modal').classList.remove('open');
+    el('cell-pop').classList.remove('no-alw');
+    dvClean();
+  }
+  function dvClose() { dvLeave(); setMode('period'); render(); }
+  /* День, з якого Day відкривається з перемикача: той, що вже був, якщо
+     він у цьому тижні; інакше сьогодні; інакше перший день тижня. */
+  function dvDefaultDate() {
+    var ds = days().map(iso);
+    if (ds.indexOf(dv.date) !== -1) return dv.date;
+    if (ds.indexOf(iso(TODAY)) !== -1) return iso(TODAY);
+    return ds[0];
+  }
+  function dvTabs() {
+    el('dv-tabs').innerHTML = days().map(function (d) {
+      var k = iso(d);
+      var tot = ENTRIES.reduce(function (n, e) {
+        return n + (e.date === k && !foreign(e) && !e.dvStub ? (Number(cellOf(e, k).h) || 0) : 0);
+      }, 0);
+      return '<button type="button" role="tab" class="st-tab dv-tab' + (k === dv.date ? ' on' : '') + '"' +
+        ' data-dv-tab="' + k + '" aria-selected="' + (k === dv.date) + '"' + (dv.review ? ' disabled' : '') + '>' +
+        DOW[d.getDay()] + ' ' + d.getDate() +
+        '<span class="st-n">' + fmtHours(tot) + ' h</span></button>';
+    }).join('');
+  }
+
+  function dvRender() {
+    if (!dv.open) return;
+    dvClean();
+    dvTabs();
+    el('cell-pop').classList.toggle('no-alw', dv.mode === 'col');
+    el('dv-date').textContent = fmtDay(fromIso(dv.date));
+    el('dv-site-t').textContent = dv.site;
+    el('dv-all').checked = dv.all;
+    var fields = (SITE_FIELDS[dv.site] || []).map(function (f) { return f.name; });
+    var own = dvOwn();
+    /* Review: на екрані тільки вибране, і суми рахують тільки його. */
+    if (dv.review) own = own.filter(function (e) { return dv.sel[e.worker]; });
+    function partsOf(t) { return String(t || '').split(' | '); }
+    function hrsOf(list) { return list.reduce(function (n, e) { return n + (Number(cellOf(e, dv.date).h) || 0); }, 0); }
+
+    /* Наявні таски — за абеткою; додані тут — у кінці, у порядку
+       додавання, біля плюсика. Так само додає колонку їхній поточний
+       Day view (зелений плюс справа). */
+    var tasks = [];
+    own.forEach(function (e) {
+      if (e.task && tasks.indexOf(e.task) === -1 && String(e.id).indexOf('dv') !== 0) tasks.push(e.task);
+    });
+    tasks.sort();
+    own.forEach(function (e) { if (e.task && tasks.indexOf(e.task) === -1) tasks.push(e.task); });
+    if (!dv.review) dvExtra().forEach(function (x) { if (tasks.indexOf(x.task) === -1) tasks.push(x.task); });
+    var workers = [];
+    own.forEach(function (e) { if (workers.indexOf(e.worker) === -1) workers.push(e.worker); });
+    workers.sort();
+    dvExtraW().forEach(function (w) { if (workers.indexOf(w) === -1) workers.push(w); });
+    if (dv.review) workers = workers.filter(function (w) { return dv.sel[w]; });
+
+    /* Колонки: спершу чужі (під All hours), щоб їх було видно одразу
+       після зафіксованого блоку (спека §5), далі таски цього сайту, і в
+       варіанті Columns — allowance одразу після своєї таски. */
+    var cols = [];
+    if (dv.all) {
+      var seen = Object.create(null);
+      ENTRIES.forEach(function (e) {
+        if (e.date !== dv.date || workers.indexOf(e.worker) === -1) return;
+        if (!foreign(e)) return;
+        if (!(Number(e.hours) > 0)) return;
+        var key = e.site + DV_SEP + e.task;
+        if (seen[key]) return;
+        seen[key] = 1;
+        cols.push({ k: 'ext', key: key, site: e.site, sup: e.sup, task: e.task });
+      });
+    }
+    /* Чужі колонки (All hours) — у кінці, після своїх тасок: це
+       контекст, а не робота супервайзера (Тетяна, 16 грудня). */
+    var extCols = cols; cols = [];
+    tasks.forEach(function (t) {
+      cols.push({ k: 'task', task: t });
+      if (dv.mode !== 'col') return;
+      var names = [];
+      own.forEach(function (e) {
+        if (e.task !== t) return;
+        (cellOf(e, dv.date).a || []).forEach(function (a) { if (names.indexOf(a.name) === -1) names.push(a.name); });
+      });
+      dvExtra().forEach(function (x) { if (x.alw && x.task === t && names.indexOf(x.alw) === -1) names.push(x.alw); });
+      names.sort().forEach(function (n) {
+        var def = allowancesFor(dvSiteOf(t)).filter(function (a) { return a.name === n; })[0] || { type: 'check' };
+        cols.push({ k: 'alw', task: t, name: n, type: def.type });
+      });
+    });
+
+    cols = cols.concat(extCols);
+
+    if (!workers.length && !tasks.length) {
+      el('dv-body').innerHTML = '<div class="dv-empty">No hours for ' +
+        Shell.esc(fmtDay(fromIso(dv.date))) + '. Pick another day, or add a task.</div>' +
+        '<div><button class="btn-outline" type="button" data-dv-add>Add task</button></div>';
+      dvSyncBar(own);
+      return;
+    }
+
+    /* Назви наявних тасок не правимо — тільки години. Поля можна
+       змінити лише в тасці, яку додали тут (Тетяна, 16 грудня). */
+    function taskAdded(t) {
+      return dvExtra().some(function (x) { return x.task === t && !x.alw; }) &&
+        own.every(function (e) { return e.task !== t || String(e.id).indexOf('dv') === 0; });
+    }
+    var EMPTY = '<span class="cnum"><span class="cfig"><span class="cell-empty">&mdash;</span></span></span>';
+    var just = dv.just && dv.just.at === dv.date && !dv.review ? dv.just : {};
+    /* Якщо в цей день таски з двох сайтів — сайт під назвою таски. */
+    var manySites = own.map(function (e) { return e.site; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).length > 1;
+    function siteLine(t) { return manySites ? '<span class="dv-site-l">' + Shell.esc(dvSiteOf(t)) + '</span>' : ''; }
+
+    var h = '<div class="dv-card' + (dv.review ? ' rv' : '') + '" id="dv-card"><div class="dv-mx"><table class="dv-tbl"><thead>';
+    var pickWs = workers.filter(function (w) { return dvPickable(own.filter(function (e) { return e.worker === w; })).length; });
+    var nSel = pickWs.filter(function (w) { return dv.sel[w]; }).length;
+    var headSt = !nSel ? 'none' : nSel === pickWs.length ? 'all' : 'some';
+    var dayTot = hrsOf(own);
+    h += '<tr><th class="fz p">' + (pickWs.length ? chkHtml(headSt, 'data-dv-pick="*"') : '<span class="chk disabled"></span>') + '</th>' +
+      '<th class="fz w">Worker</th><th class="fz d" data-tip="Hours today">Total</th>';
+    function tot(n, unit) { return '<span class="dtot">' + (n ? n + unit : '<span class="cell-empty">&mdash;</span>') + '</span>'; }
+    cols.forEach(function (c) {
+      if (c.k === 'task') {
+        var sum = hrsOf(own.filter(function (e) { return e.task === c.task; }));
+        var inner = taskName(c.task) + siteLine(c.task) + tot(sum ? fmtHours(sum) : 0, ' h');
+        h += taskAdded(c.task)
+          ? '<th class="dv-col' + (just.t === c.task ? ' dv-just' : '') + '"><button type="button" class="dv-th" data-dv-edit="' + Shell.esc(c.task) + '" data-tip="Added here — click to change the task">' + inner + '</button></th>'
+          : '<th class="dv-col"><span class="dv-th">' + inner + '</span></th>';
+      } else if (c.k === 'alw') {
+        var q = 0;
+        own.forEach(function (e) {
+          if (e.task !== c.task) return;
+          (cellOf(e, dv.date).a || []).forEach(function (a) { if (a.name === c.name) q += a.type === 'amount' ? (Number(a.qty) || 1) : 1; });
+        });
+        h += '<th class="dv-col" data-tip="' + Shell.esc(c.name + ' on ' + c.task) + '"><span class="dv-th">' +
+          '<span class="tname"><span class="tn-code"><span class="al-name">' + ICO_ALW + Shell.esc(c.name) + '</span></span>' +
+          '<span class="tn-rest">on ' + Shell.esc(partsOf(c.task)[0]) + '</span></span>' + tot(q, '') + '</span></th>';
+      } else {
+        var s2 = ENTRIES.filter(function (e) { return e.date === dv.date && e.site + DV_SEP + e.task === c.key && workers.indexOf(e.worker) !== -1; })
+          .reduce(function (n, e) { return n + (Number(e.hours) || 0); }, 0);
+        h += '<th class="dv-col fx" data-tip="' + Shell.esc((dvMySites().indexOf(c.site) !== -1 ? 'Another supervisor: ' : 'Another site: ') + c.site + ' | ' + c.sup + ' — read only') + '">' +
+          '<span class="dv-th">' + taskName(c.task) + tot(s2 ? fmtHours(s2) : 0, ' h') + '</span></th>';
+      }
+    });
+    h += '</tr></thead><tbody>';
+
+    var span = 3 + cols.length;
+    workers.forEach(function (w) {
+      var mine = own.filter(function (e) { return e.worker === w; });
+      var pick = dvPickable(mine);
+      var day = hrsOf(mine);
+      var L = dayLoad(w, dv.date), noted = L.flag && L.mine;
+      h += '<tr class="' + (dv.sel[w] ? 'selected' : '') + (noted ? ' has-note' : '') + (just.w === w ? ' dv-just' : '') + '">' +
+        '<td class="fz p">' + (pick.length ? chkHtml(dv.sel[w] ? 'all' : 'none', 'data-dv-pick="' + Shell.esc(w) + '"') : '<span class="chk disabled" data-tip="' + (mine.length ? 'All approved' : 'Nothing to approve yet') + '"></span>') + '</td>' +
+        '<td class="fz w">' + Shell.esc(w) + '</td>' +
+        '<td class="fz d">' + fmtHours(day) + '</td>';
+      cols.forEach(function (c) {
+        if (c.k === 'task') {
+          var list = mine.filter(function (e) { return e.task === c.task; });
+          if (!list.length) {
+            h += '<td class="col-day' + (just.t === c.task ? ' dv-just' : '') + '"><button class="hr-view" type="button" data-dv-new="' + Shell.esc(w + DV_SEP + c.task) + '">' + EMPTY + '</button></td>';
+            return;
+          }
+          var host = list.filter(function (e) { var v = cellOf(e, dv.date).h; return v !== '' && Number(v) > 0; })[0] || list[0];
+          /* Статус у комірці, як у Period: це статус воркера на тасці. */
+          /* Allowance — у комірці, як на всіх таблицях: значок, а в Review
+             текстом (R29). */
+          var alws = [];
+          list.forEach(function (e) { alws = alws.concat(cellOf(e, dv.date).a || []); });
+          var td = cellTd(host, dv.date, 'col-day', dv.review ? [] : alws);
+          if (dv.review && alws.length) td = td.replace(/<\/td>$/, '<span class="dv-al">' + alwText(alws) + '</span></td>');
+          h += td;
+        } else if (c.k === 'alw') {
+          var f = dvFindAlw(w, c.task, c.name);
+          var val = f ? (c.type === 'amount' ? String(f.a.qty) : '✓') : '';
+          if (f && isLocked(f.e)) {
+            h += '<td class="col-day shut" data-tip="' + Shell.esc(entryState(f.e) + ' — can’t be changed') + '"><span class="hr-view locked"><span class="cnum"><span class="cfig">' + val +
+              '</span><span class="cm-lock is-lock">' + ICO_LOCK + '</span></span></span></td>';
+          } else {
+            h += '<td class="col-day"><button class="hr-view" type="button" data-dv-alw="' +
+              Shell.esc(w + DV_SEP + c.task + DV_SEP + c.name + DV_SEP + c.type) + '">' +
+              (f ? '<span class="cnum"><span class="cfig">' + val + '</span>' +
+                (entryState(f.e) === 'Submitted' || entryState(f.e) === 'Approved' ? '<span class="cm-st">' + stMark(entryState(f.e)) + '</span>' : '') + '</span>' : EMPTY) + '</button></td>';
+          }
+        } else {
+          var xs = ENTRIES.filter(function (e) { return e.worker === w && e.date === dv.date && e.site + DV_SEP + e.task === c.key && Number(e.hours) > 0; });
+          h += xs.length ? cellTd(xs[0], dv.date, 'col-day', []).replace('<td class="', '<td class="dvfx ')
+            : '<td class="dvfx col-day shut" data-tip="' + (dvMySites().indexOf(c.site) !== -1 ? 'Booked under another supervisor' : 'Booked on another site') + ' — read only"><span class="hr-view locked">' + EMPTY + '</span></td>';
+        }
+      });
+      h += '</tr>';
+      /* Pay attention — під воркером, як у Period (Тетяна, 16 грудня). */
+      if (noted) h += sumRowHtml(span, fmtHours(L.t) + ' h on ' + WD_SHORT(dv.date) + L.where);
+    });
+    /* Додати воркера — як у їхньому поточному Day view. */
+    h += '<tr class="dv-addw"><td class="fz p"></td><td class="fz w"><button type="button" class="btn-text" data-dv-addw>' +
+      '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Add worker</button></td>' +
+      '<td class="fz d"></td><td colspan="' + cols.length + '"></td></tr>';
+    h += '</tbody></table>' +
+      '<button type="button" class="dv-addcol" data-dv-add data-tip="Add task"><span class="ic">' +
+      '<svg width="18" height="18" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></button></div></div>';
+    /* Правка не скидає скрол: таблиця лишається там, де її гортали. */
+    var was = el('dv-card'), sx = was ? was.scrollLeft : 0, sy = was ? was.scrollTop : 0;
+    el('dv-body').innerHTML = h;
+    el('dv-card').scrollLeft = sx; el('dv-card').scrollTop = sy;
+    el('dv-card').addEventListener('scroll', dvReanchor);
+    dvSyncBar(own);
+    dvReanchor();
+  }
+
+  /* Попап тримається тієї комірки, з якої відкрився (спека §7). */
+  function dvPlace(p, btn) {
+    var r = btn.getBoundingClientRect();
+    var top = r.bottom + 6;
+    if (top + p.offsetHeight > window.innerHeight - 8) top = r.top - p.offsetHeight - 6;
+    var left = Math.min(r.left, window.innerWidth - p.offsetWidth - 8);
+    p.style.top = Math.max(8, top) + 'px';
+    p.style.left = Math.max(8, left) + 'px';
+  }
+  function dvReanchor() {
+    if (!dv.open) return;
+    if (popKey && el('cell-pop').classList.contains('open')) {
+      var c = el('dv-body').querySelector('[data-cell="' + popKey + '"], [data-ck="' + popKey + '"]');
+      if (c) dvPlace(el('cell-pop'), c);
+    }
+    if (dvApKey && el('dv-ap').classList.contains('open')) {
+      var a = el('dv-body').querySelector('[data-dv-alw="' + dvApKey.replace(/"/g, '&quot;') + '"]');
+      if (a) dvPlace(el('dv-ap'), a); else dvApClose();
+    }
+  }
+
+  /* Що вибрано: усе ще не апрувнуте у вибраних воркерів цього дня —
+     Open теж, як на основних таблицях. Закрите пропускається. */
+  function dvUnits(own) {
+    return own.filter(function (e) { return dv.sel[e.worker] && !isClosed(e) && !e.dvStub; })
+      .map(function (e) { return { key: e.id, worker: e.worker, date: e.date, e: e }; });
+  }
+  function dvSyncBar(own) {
+    var us = dvUnits(own);
+    if (!us.length && dv.review) { dv.review = false; }
+    var on = us.length > 0;
+    el('dv-sel').classList.toggle('open', on);
+    document.querySelectorAll('#modeswitch button').forEach(function (b) { b.disabled = dv.review; });
+    var dtr = document.querySelector('#date-dd .dd-trigger');
+    if (dtr) dtr.disabled = dv.review;
+    document.body.classList.toggle('locked', dv.review);
+    document.body.classList.toggle('dv-picked', on);
+    if (!on) return;
+    var list = us.map(function (u) { return u.e; });
+    var nw = Object.keys(dv.sel).filter(function (w) { return dv.sel[w] && us.some(function (u) { return u.worker === w; }); }).length;
+    var hrs = list.reduce(function (n, e) { return n + (Number(cellOf(e, dv.date).h) || 0); }, 0);
+    var alw = allowTally(list);
+    el('dv-sel-n').textContent = us.length + ' entr' + (us.length === 1 ? 'y' : 'ies') + ' selected';
+    el('dv-sel-what').textContent = fmtDay(fromIso(dv.date)) + ' | ' + nw + ' worker' + (nw === 1 ? '' : 's') + ' | ' +
+      fmtHours(hrs) + ' h' + (alw ? ' | ' + alw : '');
+    el('dv-sel-back').hidden = !dv.review;
+    el('dv-sel-go').textContent = dv.review ? 'Approve' + (hrs ? ' ' + fmtHours(hrs) + ' h' : '') : 'Review';
+  }
+  el('dv-sel-go').addEventListener('click', function () {
+    if (popKey) commitCell();
+    if (!dv.review) { dv.review = true; dvRender(); return; }
+    var us = dvUnits(dvOwn());
+    dv.sel = Object.create(null);
+    dv.review = false;
+    approveUnits(us);
+  });
+  el('dv-sel-back').addEventListener('click', function () { dv.review = false; dvRender(); });
+  el('dv-sel-clear').addEventListener('click', function () { dv.sel = Object.create(null); dv.review = false; dvRender(); });
+
+  /* Будь-яка зміна даних перемальовує й попап дня. */
+  var dvBaseRender = render;
+  render = function () { dvBaseRender.apply(this, arguments); if (dv.open) dvRender(); };
+
+  el('grid').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-dv-day]');
+    if (!b) return;
+    ev.stopPropagation();
+    dvOpenDay(b.getAttribute('data-dv-day'));
+  }, true);
+  el('dv-close').addEventListener('click', dvClose);
+  el('dv-modal').addEventListener('click', function (ev) { if (ev.target === el('dv-modal')) dvClose(); });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape' || !dv.open || view === 'day') return;
+    if (el('cell-pop').classList.contains('open') || el('dv-tp').classList.contains('open') || el('dv-ap').classList.contains('open')) return;
+    dvClose();
+  });
+  function dvStep(n) {
+    if (popKey) commitCell();
+    if (dvApKey) dvApCommit();
+    dvTpClose();
+    dv.date = iso(addDays(fromIso(dv.date), n));
+    dv.sel = Object.create(null); dv.review = false;
+    if (el('dv-card')) el('dv-card').scrollLeft = 0;
+    dvRender();
+  }
+  el('dv-tabs').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-dv-tab]');
+    if (!b || b.disabled) return;
+    var k = b.getAttribute('data-dv-tab');
+    if (k === dv.date) return;
+    dvStep(Math.round((fromIso(k) - fromIso(dv.date)) / 864e5));
+  });
+  /* Inline: Day стоїть на місці таблиці, під тим самим заголовком. */
+  el('dv-modal').classList.add('dv-inline');
+  (function () {
+    var bar = el('dv-bar'), sw = document.querySelector('.dv-selwrap');
+    if (sw) bar.parentNode.insertBefore(sw, bar);
+  })();
+  /* Day бере All hours з тулбара. */
+  el('all-hours').addEventListener('change', function () {
+    if (view !== 'day') return;
+    el('dv-all').checked = el('all-hours').checked;
+    el('dv-all').dispatchEvent(new Event('change'));
+  });
+  el('table-card').parentNode.insertBefore(el('dv-modal'), el('table-card').nextSibling);
+  /* Інший тиждень — той самий день тижня в ньому. */
+  el('date-dd-panel').addEventListener('click', function () {
+    if (view !== 'day') return;
+    var b = bounds(); if (!b) return;
+    var wd = (fromIso(dv.date).getDay() + 6) % 7;
+    dv.date = iso(addDays(fromIso(b.from), wd));
+    dv.sel = Object.create(null); dv.review = false;
+    dvRender();
+  });
+  if (bootView === 'day') dvOpenDay(dvDefaultDate());
+  el('dv-prev').addEventListener('click', function () { dvStep(-1); });
+  el('dv-next').addEventListener('click', function () { dvStep(1); });
+  el('dv-all').addEventListener('change', function () {
+    dv.all = el('dv-all').checked;
+    dvRender();
+    if (!dv.all) return;
+    var card = el('dv-card'), fx = card && card.querySelector('th.fx');
+    if (!fx) return;
+    card.classList.add('flash-fx');
+    setTimeout(function () { var c = el('dv-card'); if (c) c.classList.remove('flash-fx'); }, 2100);
+    /* Чужі колонки в кінці — якщо вони за краєм, показати першу. */
+    var c = card.getBoundingClientRect(), r = fx.getBoundingClientRect();
+    if (r.left > c.right - 120) card.scrollTo({ left: card.scrollLeft + r.left - (c.left + c.width / 2), behavior: 'smooth' });
+  });
+
+  el('dv-site').addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    var m = el('dv-site-menu');
+    m.innerHTML = dvSites(dv.date).map(function (s) {
+      return '<button type="button" class="dd-item" data-dv-site="' + Shell.esc(s) + '">' + Shell.esc(s) + '</button>';
+    }).join('');
+    m.classList.toggle('open');
+    el('dv-site').classList.toggle('open', m.classList.contains('open'));
+  });
+  el('dv-site-menu').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-dv-site]');
+    if (!b) return;
+    dv.site = b.getAttribute('data-dv-site'); dv.sel = Object.create(null); dv.review = false;
+    el('dv-site-menu').classList.remove('open'); el('dv-site').classList.remove('open');
+    dvRender();
+  });
+  document.addEventListener('click', function () {
+    el('dv-site-menu').classList.remove('open'); el('dv-site').classList.remove('open');
+  });
+
+  /* Клік по комірці — той самий попап, що в Period. Порожня комірка
+     спершу стає записом, щоб попапу було куди писати. */
+  el('dv-body').addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (state.payroll) { ev.stopPropagation(); return; }
+    var add = t.closest('[data-dv-add]');
+    if (add) { ev.stopPropagation(); if (popKey) commitCell(); dvTpOpen(add); return; }
+    var aw = t.closest('[data-dv-addw]');
+    if (aw) { ev.stopPropagation(); if (popKey) commitCell(); dvTpOpen(aw, null, true); return; }
+    var ed = t.closest('[data-dv-edit]');
+    if (ed) { ev.stopPropagation(); if (popKey) commitCell(); dvTpOpen(ed, ed.getAttribute('data-dv-edit')); return; }
+    var pk = t.closest('[data-dv-pick]');
+    if (pk) {
+      ev.stopPropagation();
+      var w = pk.getAttribute('data-dv-pick'), own = dvOwn();
+      if (w === '*') {
+        var ws = []; own.forEach(function (e) { if (!isClosed(e) && ws.indexOf(e.worker) === -1) ws.push(e.worker); });
+        var allOn = ws.every(function (x) { return dv.sel[x]; });
+        ws.forEach(function (x) { dv.sel[x] = dv.review ? false : !allOn; });
+      } else dv.sel[w] = dv.review ? false : !dv.sel[w];
+      dvRender();
+      return;
+    }
+    var ab = t.closest('[data-dv-alw]');
+    if (ab) { ev.stopPropagation(); if (popKey) commitCell(); if (dvApKey) dvApCommit(); else dvApOpen(ab); return; }
+    var nb = t.closest('[data-dv-new]');
+    if (nb) {
+      ev.stopPropagation();
+      if (popKey) commitCell();
+      var parts = nb.getAttribute('data-dv-new').split(DV_SEP);
+      var stub = dvStub(parts[0], parts[1], '');
+      ENTRIES.push(stub);
+      nb.setAttribute('data-cell', stub.id + '|' + dv.date);
+      openCell(nb);
+      dvPlace(el('cell-pop'), nb);
+      return;
+    }
+    var cb = t.closest('[data-cell], .hr-view[data-ck]');
+    if (cb) {
+      ev.stopPropagation();
+      if (!cb.hasAttribute('data-cell')) cb.setAttribute('data-cell', cb.getAttribute('data-ck'));
+      if (popKey && popKey !== cb.getAttribute('data-cell')) commitCell();
+      if (dvApKey) dvApCommit();
+      openCell(cb);
+      dvPlace(el('cell-pop'), cb);
+    }
+  });
+  function dvStub(worker, task, hours, alw) {
+    return {
+      id: 'dv' + (++dv.seq), date: dv.date, site: dvSiteOf(task), sup: MY_SUP_(), worker: worker,
+      project: (PROJECTS[dvSiteOf(task)] || [''])[0], task: task, levels: task.split(' | '), status: 'Draft',
+      allowances: alw || [], start: '', finish: '', hours: hours, comment: '',
+      by: ME, editedBy: ME, dvStub: !alw
+    };
+  }
+
+  /* Колонка allowance: у комірці значення, клік відкриває малий попап
+     (спека §6). Новий allowance — окремий запис, як рядок в Entries. */
+  function dvFindAlw(w, task, name) {
+    var found = null;
+    dvOwnAll().forEach(function (e) {
+      if (e.worker !== w || e.task !== task || found) return;
+      (cellOf(e, dv.date).a || []).forEach(function (a, i) { if (a.name === name && !found) found = { e: e, i: i, a: a }; });
+    });
+    return found;
+  }
+  function dvDropAlw(f) {
+    var k = cellKey(f.e, dv.date);
+    if (draft[k]) draft[k].a = draft[k].a.filter(function (_, i) { return i !== f.i; });
+    else f.e.allowances = f.e.allowances.filter(function (_, i) { return i !== f.i; });
+    var c = cellOf(f.e, dv.date);
+    if ((c.h === '' || !Number(c.h)) && !(c.a || []).length) ENTRIES.splice(ENTRIES.indexOf(f.e), 1);
+  }
+  function dvSetAlw(key, on, qty) {
+    var p = key.split(DV_SEP), f = dvFindAlw(p[0], p[1], p[2]);
+    if (f && isLocked(f.e)) return;
+    if (f && !(on && p[3] !== 'amount') && !(on && Number(f.a.qty) === qty)) reopenIfApproved(f.e);
+    if (!on) { if (f) dvDropAlw(f); }
+    else if (f) {
+      if (p[3] === 'amount') {
+        var k = cellKey(f.e, dv.date);
+        if (draft[k]) draft[k].a[f.i].qty = qty; else f.e.allowances[f.i].qty = qty;
+      }
+    } else {
+      ENTRIES.push(dvStub(p[0], p[1], '', [p[3] === 'amount' ? { name: p[2], type: 'amount', qty: qty } : { name: p[2], type: 'check' }]));
+    }
+    dvSaved();
+  }
+  function dvSaved() {
+    saveState('saving', 'Saving…');
+    render();
+    tellReopened();
+    setTimeout(function () { syncEditNote(); }, 450);
+  }
+  var dvApKey = null;
+  function dvApOpen(btn) {
+    dvApKey = btn.getAttribute('data-dv-alw');
+    var p = dvApKey.split(DV_SEP), f = dvFindAlw(p[0], p[1], p[2]);
+    el('dv-ap-t').innerHTML = ICO_ALW + Shell.esc(p[2]);
+    el('dv-ap-row').innerHTML = p[3] === 'amount'
+      ? '<span>' + Shell.esc(p[0]) + '</span><input type="text" inputmode="numeric" id="dv-ap-q" value="' + (f ? f.a.qty : '') + '" placeholder="Qty" />'
+      : '<label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="dv-ap-on"' + (f ? ' checked' : '') + ' /> Claimed by ' + Shell.esc(p[0]) + '</label>';
+    var ap = el('dv-ap');
+    ap.classList.add('open');
+    dvPlace(ap, btn);
+    var inp = ap.querySelector('input'); if (inp) inp.focus();
+  }
+  function dvApClose() { el('dv-ap').classList.remove('open'); dvApKey = null; }
+  function dvApCommit() {
+    if (!dvApKey) return;
+    var key = dvApKey, q = el('dv-ap-q'), on = el('dv-ap-on');
+    dvApClose();
+    if (q) { var n = Math.round(Number(q.value)); dvSetAlw(key, n >= 1, n >= 1 ? n : 0); }
+    else dvSetAlw(key, on.checked);
+  }
+  el('dv-ap').addEventListener('click', function (ev) { ev.stopPropagation(); });
+  el('dv-ap').addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') { ev.preventDefault(); dvApCommit(); }
+    if (ev.key === 'Escape') { ev.stopPropagation(); dvApClose(); }
+  });
+  el('dv-ap-done').addEventListener('click', dvApCommit);
+  el('dv-ap-clear').addEventListener('click', function () { var key = dvApKey; dvApClose(); dvSetAlw(key, false); });
+  document.addEventListener('click', function () { if (dvApKey) dvApCommit(); });
+
+  /* «+» — таска на цей день: поля сайту, як у task-попапі Period. У
+     варіанті «Columns» можна одразу вибрати allowance — тоді це колонка
+     allowance поруч із таскою. */
+  var dvTp = el('dv-tp');
+  var dvEditing = null, dvAddingW = false;
+  function dvTpOpen(anchor, editTask, worker) {
+    dvTpAnchor = anchor;
+    dvEditing = editTask || null;
+    dvAddingW = !!worker;
+    if (worker) {
+      var have = dvOwn().map(function (e) { return e.worker; }).concat(dvExtraW());
+      el('dv-tp-fields').innerHTML = '<label class="tp-fld"><span class="tp-lab">Worker</span><select class="cell-input need" data-dv-w><option value="">Select…</option>' +
+        WORKERS.filter(function (w) { return have.indexOf(w) === -1; }).sort()
+          .map(function (w) { return '<option>' + Shell.esc(w) + '</option>'; }).join('') + '</select></label>';
+      dvTp.classList.add('open');
+      dvPlace(dvTp, anchor);
+      dvTp.querySelector('select').focus();
+      return;
+    }
+    if (editTask) dv.site = dvSiteOf(editTask);
+    var mine = dvMySites();
+    if (mine.indexOf(dv.site) === -1) dv.site = mine[0] || dv.site;
+    var f = SITE_FIELDS[dv.site] || [], cur = editTask ? editTask.split(' | ') : [];
+    var html = (mine.length > 1 && !editTask
+      ? '<label class="tp-fld"><span class="tp-lab">Site</span><select class="cell-input" data-dv-sitepick>' +
+        mine.map(function (x) { return '<option' + (x === dv.site ? ' selected' : '') + '>' + Shell.esc(x) + '</option>'; }).join('') +
+        '</select></label>' : '') + f.map(function (x, i) {
+      var vals = cur[i] && x.values.indexOf(cur[i]) === -1 ? [cur[i]].concat(x.values) : x.values;
+      return '<label class="tp-fld"><span class="tp-lab">' + Shell.esc(x.name) + '</span><select class="cell-input' + (cur[i] ? '' : ' need') + '" data-dv-lv="' + i + '">' +
+        '<option value="">Select…</option>' + vals.map(function (v) { return '<option' + (v === cur[i] ? ' selected' : '') + '>' + Shell.esc(v) + '</option>'; }).join('') +
+        '</select></label>';
+    }).join('');
+    if (dv.mode === 'col' && !editTask) {
+      html += '<label class="tp-fld"><span>Allowance (optional)</span><select data-dv-alwpick><option value="">None — hours</option>' +
+        allowancesFor(dv.site).map(function (a) { return '<option>' + Shell.esc(a.name) + '</option>'; }).join('') + '</select></label>';
+    }
+    el('dv-tp-fields').innerHTML = html;
+    dvTp.classList.add('open');
+    /* Під тим, з чого відкрили, як попап таски в основних таблицях. */
+    dvPlace(dvTp, anchor);
+    var s0 = dvTp.querySelector('select'); if (s0) s0.focus();
+  }
+  function dvTpClose() { dvTp.classList.remove('open', 'tried'); }
+  /* Нова колонка чи рядок може опинитися за краєм — прокрутити до неї. */
+  function dvShowJust() {
+    var card = el('dv-card'), x = card && card.querySelector('.dv-just');
+    if (!x) return;
+    var c = card.getBoundingClientRect(), r = x.getBoundingClientRect();
+    if (r.right > c.right - 56) card.scrollLeft += r.right - c.right + 72;
+    if (r.bottom > c.bottom) card.scrollTop += r.bottom - c.bottom + 24;
+  }
+  dvTp.addEventListener('click', function (ev) { ev.stopPropagation(); });
+  document.addEventListener('click', function () { if (dvTp.classList.contains('open')) dvTpClose(); });
+  var dvTpAnchor = null;
+  dvTp.addEventListener('change', function (ev) {
+    if (ev.target.matches('[data-dv-sitepick]')) { dv.site = ev.target.value; dvTpOpen(dvTpAnchor); return; }
+    if (ev.target.matches('select')) ev.target.classList.toggle('need', !ev.target.value);
+  });
+  el('dv-tp-cancel').addEventListener('click', function () {
+    [].slice.call(dvTp.querySelectorAll('select')).forEach(function (x) { x.value = ''; x.classList.add('need'); });
+  });
+  el('dv-tp-done').addEventListener('click', function () {
+    if (dvAddingW) {
+      var ws = dvTp.querySelector('[data-dv-w]');
+      if (!ws.value) { ws.classList.add('need'); dvTp.classList.add('tried'); return; }
+      dvExtraW().push(ws.value);
+      dv.just = { at: dv.date, w: ws.value };
+      dvTpClose();
+      dvRender();
+      dvShowJust();
+      return;
+    }
+    var lv = [].slice.call(dvTp.querySelectorAll('[data-dv-lv]')).map(function (x) { return x.value; });
+    if (lv.some(function (v) { return !v; })) {
+      [].slice.call(dvTp.querySelectorAll('[data-dv-lv]')).forEach(function (x) { x.classList.toggle('need', !x.value); });
+      dvTp.classList.add('tried');
+      return;
+    }
+    var task = lv.join(' | '), ap = dvTp.querySelector('[data-dv-alwpick]');
+    if (dvEditing) {
+      var old = dvEditing;
+      dvTpClose();
+      if (task === old) return;
+      dvOwnAll().forEach(function (e) { if (e.task === old && !isLocked(e)) { e.task = task; e.levels = lv.slice(); } });
+      dvExtra().forEach(function (x) { if (x.task === old) x.task = task; });
+      dvSaved();
+      return;
+    }
+    dvExtra().push({ task: task, site: dv.site, alw: ap && ap.value ? ap.value : '' });
+    if (ap && ap.value) dvExtra().push({ task: task, site: dv.site, alw: '' });
+    dv.just = { at: dv.date, t: task };
+    dvTpClose();
+    dvRender();
+    dvShowJust();
+  });
+
 })();
 </script>
 </body>
