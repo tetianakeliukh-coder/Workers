@@ -719,6 +719,39 @@
   body.page-entries #modeswitch, body.page-entries #btn-entries, body.page-entries .tb-sep,
   body.page-entries #all-hours-wrap, body.page-entries #sup-pick, body.page-entries #site-pick { display: none !important; }
   #site-pick .dd-trigger { min-width: 200px; }
+  /* R45: календар діапазону — з timesheets.html (MUI date-range). */
+  .dd-chev { width: 12px; height: 12px; margin-left: auto; color: var(--grey-600); }
+  #date-dd-panel.cal-mode { min-width: 0; padding: 0; }
+  #date-dd-panel.cal-mode #date-quick { display: none; }
+  #date-cal { display: none; }
+  #date-dd-panel.cal-mode #date-cal { display: block; }
+  .cal { width: 600px; padding: 8px 8px 0; }
+  .cal-head { display: flex; align-items: center; padding: 4px 8px 6px; }
+  .cal-nav { width: 32px; height: 32px; flex-shrink: 0; border: none; border-radius: 50%; background: none; cursor: pointer; color: var(--grey-700); display: flex; align-items: center; justify-content: center; }
+  .cal-nav:hover { background: var(--grey-200); }
+  .cal-nav.next svg { transform: rotate(180deg); }
+  .cal-title { flex: 1; text-align: center; font-size: 15px; font-weight: 500; color: var(--text-main); }
+  .cal-months { display: flex; gap: 24px; padding: 0 8px; }
+  .cal-month { flex: 1; }
+  .cal-dow, .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+  .cal-dow span { height: 30px; line-height: 30px; text-align: center; font-size: 12px; color: var(--grey-600); }
+  .cal-cell { height: 36px; display: flex; align-items: center; justify-content: center; }
+  .cal-cell.in { background: var(--bg-blue-light); }
+  .cal-cell.start { border-radius: 18px 0 0 18px; }
+  .cal-cell.end { border-radius: 0 18px 18px 0; }
+  .cal-cell.start.end { border-radius: 18px; }
+  .cal-day { width: 34px; height: 34px; border: none; border-radius: 50%; background: none; cursor: pointer; font-family: var(--fs-sans); font-size: 13px; color: var(--text-main); }
+  .cal-day:hover { background: var(--grey-200); }
+  .cal-day:disabled { color: var(--grey-400); cursor: not-allowed; background: none; }
+  .cal-day.today { border: 1px solid var(--grey-400); }
+  .cal-cell.sel .cal-day { background: var(--primary); color: #fff; font-weight: 500; }
+  .cal-foot { margin-top: 8px; padding: 10px 16px; border-top: 1px solid var(--grey-300); font-size: 13px; color: var(--grey-600); }
+  /* R43: пошук у списку супервайзерів. */
+  .dd-search { padding: 6px 8px 4px; }
+  .dd-search input { width: 100%; height: 32px; border: 1px solid var(--grey-350); border-radius: 6px; padding: 0 10px; font: inherit; font-size: 14px; }
+  .dd-search input:focus { outline: none; border-color: var(--primary); }
+  .dd-empty { padding: 8px 16px; color: var(--grey-600); font-size: 13px; }
+  #sup-list { max-height: 280px; overflow: auto; }
   .dv-step .dv-arr, .dv-step .dv-date { display: none; }
   /* Payroll у Day лише дивиться, як у Period: не правка, не апрув. */
   body.payroll .dv-tbl .hr-view, body.payroll .dv-tbl .dv-th { pointer-events: none; cursor: default; }
@@ -727,6 +760,10 @@
   /* Вкладки днів — той самий вигляд, що вкладки статусів в Entries:
      один рядок, назва і сума годин у сірій плашці. */
   .dv-tabs { display: flex; border-bottom: 1px solid var(--grey-300); }
+  /* R45: до 14 вкладок — в один рядок, з прокруткою, а не в два рядки. */
+  .dv-tabs { overflow-x: auto; scrollbar-width: thin; }
+  .dv-tabs .st-tab { flex-shrink: 0; white-space: nowrap; }
+  #dv-modal.dv-inline .dv-step, #dv-modal.dv-inline .dv-bar, .dv-tabs { min-width: 0; }
   /* Вкладки статусів в Entries — той самий вигляд. */
   .st-tabs { display: flex; border-bottom: 1px solid var(--grey-300); margin-bottom: 12px; }
   .st-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px 10px; border: 0; border-bottom: 2px solid transparent;
@@ -764,6 +801,8 @@
   button.dv-th { cursor: pointer; }
   button.dv-th:hover { border-color: var(--grey-300); background: var(--white); }
   .dv-th .tname { min-width: 0; }
+  .dv-th-shut { position: relative; }
+  .dv-lock { position: absolute; top: 4px; right: 6px; color: var(--grey-500); display: flex; }
   /* Сума під таскою — як сума під днем у шапці Period: 14/600. */
   .dv-th .dtot { font-size: 14px; font-weight: 600; color: var(--text-main); margin-top: 2px; }
   .dv-th .dtot .cell-empty { font-weight: 400; color: var(--grey-400); }
@@ -2317,8 +2356,12 @@
   function bounds() {
     if (state.range === 'week') return weekBounds(0);
     if (state.range === 'lastweek') return weekBounds(1);
+    if (state.range === 'custom' && state.from && state.to) return { from: state.from, to: state.to };
     return null;
   }
+  /* R45 (Стейн, 17 грудня): у Period і Day — не більше 14 днів. */
+  var MAX_DAYS = 14;
+  function spanDays(a, b) { return Math.round((fromIso(b) - fromIso(a)) / 864e5) + 1; }
   /* The supervisor reading this screen. A row booked under anyone else
      is another supervisor's — hidden until the toggle asks for it, and
      never approvable here. (iteration 3, R16) */
@@ -2540,7 +2583,7 @@
   function kidPick(parentSet) {
     var st = pickState(parentSet);
     return '<td class="col-pick"><span class="chk' + (st === 'all' ? ' checked' : st === 'some' ? ' indeterminate' : '') +
-      ' disabled kid-follow" aria-disabled="true" data-tip="Follows the task above"></span></td>';
+      ' disabled kid-follow" aria-disabled="true" data-tip="Hours and allowance are approved separately"></span></td>';
   }
   function closedCell() {
     return '<td class="col-pick"><span class="chk disabled" aria-disabled="true"' +
@@ -4009,7 +4052,9 @@
         return '<tr data-grp="' + Shell.esc(set.map(function (x) { return x.id; }).join(',')) +
             '" class="alw-child' + (allFinal(set) ? ' appr' : '') +
             (set.some(function (x) { return picked[keyOf(x)]; }) ? ' picked' : '') + '">' +
-          (state.reviewing ? kidPick(group) : allClosed(set) ? closedCell(set) : pickCellFor(set)) +
+          /* R42 (Стейн, 17 грудня): hours і allowance апрувляться окремо —
+             у review дочірній рядок показує свій вибір, а не батьківський. */
+          (state.reviewing ? kidPick(set) : allClosed(set) ? closedCell(set) : pickCellFor(set)) +
           cols.map(function (c, i) {
             return '<td class="col-lead' + (i === cols.length - 1 ? ' last' : '') +
               '" data-k="' + (i === cols.length - 1 ? 'task' : (cols[i] ? cols[i].k : '')) +
@@ -4389,7 +4434,7 @@
       var done = isClosed(x);
       return '<tr data-eid="' + Shell.esc(x.id) + '" class="alw-child' + (done && allFinal([x]) ? ' appr' : '') +
           (!done && picked[keyOf(x)] ? ' picked' : '') + '">' +
-        (state.reviewing && kidParent ? kidPick(kidParent) : done ? closedCell([x]) : pickCellFor([x])) +
+        (state.reviewing && kidParent ? kidPick([x]) : done ? closedCell([x]) : pickCellFor([x])) +
         lead.map(function (c, i) { return leadCell(i, ''); }).join('') +
         rest.map(function (c) {
           if (c.k === 'task') return '<td class="alw-kid-task" data-k="task">' + alwKidLabel(kind, [x]) + '</td>';
@@ -4649,9 +4694,21 @@
     }).join('');
     sel.value = HOME_SUP;
     /* Видимий вибір — як Date: «Supervisor: ім'я», список із галочкою. */
+    /* R43 (Стейн, 17 грудня): у списку — усі супервайзери воркспейсу,
+       тому з пошуком. */
+    el('sup-panel').innerHTML = '<div class="dd-search"><input type="text" id="sup-q" placeholder="Search supervisors" autocomplete="off"></div><div id="sup-list"></div>';
+    el('sup-panel').addEventListener('click', function (e) { if (e.target.closest('.dd-search')) e.stopPropagation(); }, true);
+    el('sup-q').addEventListener('input', supSync);
+    el('sup-trigger').addEventListener('click', function () {
+      el('sup-q').value = ''; supSync();
+      setTimeout(function () { el('sup-q').focus(); }, 0);
+    });
     function supSync() {
       el('sup-value').textContent = sel.value;
-      el('sup-panel').innerHTML = ALL_SUPS.map(function (x) {
+      var q = el('sup-q').value.trim().toLowerCase();
+      var list = ALL_SUPS.filter(function (x) { return !q || x.toLowerCase().indexOf(q) !== -1; });
+      if (!list.length) { el('sup-list').innerHTML = '<div class="dd-empty">No supervisors match.</div>'; return; }
+      el('sup-list').innerHTML = list.map(function (x) {
         return '<button class="dd-item' + (x === sel.value ? ' active' : '') + '" type="button" data-sup="' + Shell.esc(x) + '">' +
           '<svg class="dd-check" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3.5 3.5L13 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
           Shell.esc(x) + '</button>';
@@ -4956,26 +5013,112 @@
     { k: 'all',      label: 'All time', entries: true }
   ];
   var CHECK = '<svg class="dd-check" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3.5 3.5L13 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  function renderRanges() {
-    el('date-dd-panel').innerHTML = RANGES.filter(function (r) { return !r.entries || view === 'list'; }).map(function (r) {
-      return '<button class="dd-item' + (r.k === state.range ? ' active' : '') + '" type="button" data-range="' + r.k + '">' +
-        CHECK + r.label + '</button>';
-    }).join('');
-    el('date-dd-value').textContent = RANGES.filter(function (r) { return r.k === state.range; })[0].label;
+  /* R45: пресети тижнів і свій діапазон — календар на два місяці, як у
+     старому Timesheets (timesheets.html). У Period і Day — до 14 днів з
+     будь-якого дня; на All entries — без обмеження і ще All time. */
+  var FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var CHEV_R = '<svg class="dd-chev" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M4.5 3l3 3-3 3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var CAL_ARROW = '<svg viewBox="0 0 16 16" fill="none" width="16" height="16"><path d="M10 3.5L5.5 8l4.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var datePanel = el('date-dd-panel');
+  var calAnchor = null, cpick = { from: null, to: null }, hoverIso = null;
+  function fmtShort(i) { var d = fromIso(i); return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+  function rangeLabel() {
+    if (state.range === 'custom') return fmtShort(state.from) + ' \u2013 ' + fmtShort(state.to);
+    return RANGES.filter(function (r) { return r.k === state.range; })[0].label;
   }
-  renderRanges();
-  el('date-dd-panel').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-range]');
-    if (!b) return;
-    state.range = b.getAttribute('data-range');
-    this.querySelectorAll('.dd-item').forEach(function (i) {
-      i.classList.toggle('active', i.getAttribute('data-range') === state.range);
-    });
-    el('date-dd-value').textContent = RANGES.filter(function (r) { return r.k === state.range; })[0].label;
+  function renderRanges() {
+    datePanel.classList.remove('cal-mode');
+    datePanel.innerHTML = '<div id="date-quick">' +
+      RANGES.filter(function (r) { return !r.entries || view === 'list'; }).map(function (r) {
+        return '<button class="dd-item' + (r.k === state.range ? ' active' : '') + '" type="button" data-range="' + r.k + '">' +
+          CHECK + r.label + '</button>';
+      }).join('') +
+      '<button class="dd-item' + (state.range === 'custom' ? ' active' : '') + '" type="button" data-range="custom">' + CHECK + 'Custom' + CHEV_R + '</button>' +
+      '</div><div class="cal" id="date-cal"></div>';
+    el('date-dd-value').textContent = rangeLabel();
+  }
+  function capped() { return view !== 'list'; }
+  function openCalendar() {
+    var base = state.range === 'custom' && state.from ? fromIso(state.from) : new Date(TODAY.getTime());
+    calAnchor = new Date(base.getFullYear(), base.getMonth() - 1, 1);
+    cpick = state.range === 'custom' ? { from: state.from, to: state.to } : { from: null, to: null };
+    hoverIso = null;
+    datePanel.classList.add('cal-mode');
+    renderCal();
+  }
+  function monthGrid(y, m) {
+    var lead = (new Date(y, m, 1).getDay() + 6) % 7;     // тиждень з понеділка, як у таблиці
+    var n = new Date(y, m + 1, 0).getDate();
+    var lo = cpick.from, hi = cpick.to || (lo && hoverIso && hoverIso > lo ? hoverIso : null);
+    var last = lo && !cpick.to && capped() ? iso(addDays(fromIso(lo), MAX_DAYS - 1)) : null;
+    if (hi && last && hi > last) hi = last;
+    var today = iso(TODAY), cells = '';
+    for (var i = 0; i < lead; i++) cells += '<div class="cal-cell"></div>';
+    for (var d = 1; d <= n; d++) {
+      var k = y + '-' + ('0' + (m + 1)).slice(-2) + '-' + ('0' + d).slice(-2);
+      var cls = 'cal-cell';
+      if (lo && hi && k >= lo && k <= hi) cls += ' in';
+      if (lo && k === lo) cls += ' start';
+      if (hi && k === hi) cls += ' end';
+      if ((lo && k === lo) || (hi && k === hi)) cls += ' sel';
+      var off = last && k > last;
+      cells += '<div class="' + cls + '"><button class="cal-day' + (k === today ? ' today' : '') + '" type="button" data-iso="' + k + '"' +
+        (off ? ' disabled data-tip="Up to ' + MAX_DAYS + ' days"' : '') + '>' + d + '</button></div>';
+    }
+    return '<div class="cal-month"><div class="cal-dow">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (w) { return '<span>' + w + '</span>'; }).join('') +
+      '</div><div class="cal-grid">' + cells + '</div></div>';
+  }
+  function renderCal() {
+    var y = calAnchor.getFullYear(), m = calAnchor.getMonth(), right = new Date(y, m + 1, 1);
+    var hint = !cpick.from ? 'Select start date' : !cpick.to
+      ? (capped() ? 'Select end date — up to ' + MAX_DAYS + ' days' : 'Select end date')
+      : fmtShort(cpick.from) + ' \u2013 ' + fmtShort(cpick.to);
+    el('date-cal').innerHTML =
+      '<div class="cal-head"><button class="cal-nav" type="button" data-nav="-1" aria-label="Previous month">' + CAL_ARROW + '</button>' +
+      '<div class="cal-title">' + FULL_MONTHS[m] + ' ' + y + '</div><div class="cal-title">' + FULL_MONTHS[right.getMonth()] + ' ' + right.getFullYear() + '</div>' +
+      '<button class="cal-nav next" type="button" data-nav="1" aria-label="Next month">' + CAL_ARROW + '</button></div>' +
+      '<div class="cal-months">' + monthGrid(y, m) + monthGrid(right.getFullYear(), right.getMonth()) + '</div>' +
+      '<div class="cal-foot">' + hint + '</div>';
+  }
+  function applyRange() {
+    el('date-dd-value').textContent = rangeLabel();
     Shell.closeAllDropdowns();
     unpinAll();
+    if (view === 'day') dv.date = dvDefaultDate();
     render();
+  }
+  function pickDay(k) {
+    if (!cpick.from || cpick.to || k < cpick.from) { cpick = { from: k, to: null }; hoverIso = null; renderCal(); return; }
+    cpick.to = k;
+    state.range = 'custom'; state.from = cpick.from; state.to = cpick.to;
+    renderRanges();
+    applyRange();
+  }
+  renderRanges();
+  datePanel.addEventListener('click', function (e) {
+    e.stopPropagation();
+    var item = e.target.closest('[data-range]');
+    if (item) {
+      var k = item.getAttribute('data-range');
+      if (k === 'custom') { openCalendar(); return; }
+      state.range = k;
+      renderRanges();
+      applyRange();
+      return;
+    }
+    var nav = e.target.closest('[data-nav]');
+    if (nav) { calAnchor = new Date(calAnchor.getFullYear(), calAnchor.getMonth() + Number(nav.getAttribute('data-nav')), 1); renderCal(); return; }
+    var day = e.target.closest('.cal-day');
+    if (day && !day.disabled) pickDay(day.getAttribute('data-iso'));
   });
+  datePanel.addEventListener('mouseover', function (e) {
+    var day = e.target.closest('.cal-day');
+    if (!day || !cpick.from || cpick.to) return;
+    var k = day.getAttribute('data-iso');
+    if (k === hoverIso) return;
+    hoverIso = k; renderCal();
+  });
+  document.querySelector('#date-dd .dd-trigger').addEventListener('click', function () { datePanel.classList.remove('cal-mode'); });
 
   /* ─── Edit mode ─────────────────────────────────────────────────── */
   /* What a row still owes before it can be filed. */
@@ -5900,7 +6043,8 @@
     el('page-title').textContent = view === 'list' ? 'All entries' : 'Supervisor Timesheets';
     el('new-task-label').textContent = view === 'list' ? 'Add entry' : 'Add task';
     /* All time — тільки на All entries; назад — знову тиждень. */
-    if (wasList && view !== 'list' && state.range === 'all') state.range = 'week';
+    if (wasList && view !== 'list' && (state.range === 'all' ||
+        (state.range === 'custom' && spanDays(state.from, state.to) > MAX_DAYS))) state.range = 'week';
     if (typeof renderRanges === 'function') renderRanges();
     if (typeof syncSite === 'function') syncSite();
     el('modeswitch').querySelectorAll('.seg-btn').forEach(function (x) {
@@ -6038,16 +6182,22 @@
     return ds[0];
   }
   function dvTabs() {
-    el('dv-tabs').innerHTML = days().map(function (d) {
+    el('dv-tabs').innerHTML = days().map(function (d, i) {
       var k = iso(d);
       var tot = ENTRIES.reduce(function (n, e) {
-        return n + (e.date === k && !foreign(e) && !e.dvStub ? (Number(cellOf(e, k).h) || 0) : 0);
+        return n + (e.date === k && !foreign(e) && !offSite(e) && !e.dvStub ? (Number(cellOf(e, k).h) || 0) : 0);
       }, 0);
+      /* R45: назва місяця — на першій вкладці і там, де місяць змінюється. */
+      var mon = i === 0 || d.getDate() === 1 ? ' ' + MONTHS[d.getMonth()] : '';
       return '<button type="button" role="tab" class="st-tab dv-tab' + (k === dv.date ? ' on' : '') + '"' +
         ' data-dv-tab="' + k + '" aria-selected="' + (k === dv.date) + '"' + (dv.review ? ' disabled' : '') + '>' +
-        DOW[d.getDay()] + ' ' + d.getDate() +
+        DOW[d.getDay()] + ' ' + d.getDate() + mon +
         '<span class="st-n">' + fmtHours(tot) + ' h</span></button>';
     }).join('');
+    /* Вибраний день — у видимій частині рядка вкладок. */
+    var bar = el('dv-tabs'), on = bar.querySelector('.st-tab.on');
+    if (on && (on.offsetLeft < bar.scrollLeft || on.offsetLeft + on.offsetWidth > bar.scrollLeft + bar.clientWidth))
+      bar.scrollLeft = on.offsetLeft - 24;
   }
 
   function dvRender() {
@@ -6127,10 +6277,6 @@
 
     /* Назви наявних тасок не правимо — тільки години. Поля можна
        змінити лише в тасці, яку додали тут (Тетяна, 16 грудня). */
-    function taskAdded(t) {
-      return dvExtra().some(function (x) { return x.task === t && !x.alw; }) &&
-        own.every(function (e) { return e.task !== t || String(e.id).indexOf('dv') === 0; });
-    }
     var EMPTY = '<span class="cnum"><span class="cfig"><span class="cell-empty">&mdash;</span></span></span>';
     var just = dv.just && dv.just.at === dv.date && !dv.review ? dv.just : {};
     /* Якщо в цей день таски з двох сайтів — сайт під назвою таски. */
@@ -6149,9 +6295,12 @@
       if (c.k === 'task') {
         var sum = hrsOf(own.filter(function (e) { return e.task === c.task; }));
         var inner = taskName(c.task) + siteLine(c.task) + tot(sum ? fmtHours(sum) : 0, ' h');
-        h += taskAdded(c.task)
-          ? '<th class="dv-col' + (just.t === c.task ? ' dv-just' : '') + '"><button type="button" class="dv-th" data-dv-edit="' + Shell.esc(c.task) + '" data-tip="Added here — click to change the task">' + inner + '</button></th>'
-          : '<th class="dv-col"><span class="dv-th">' + inner + '</span></th>';
+        /* R52 (Стейн, 17 грудня): таску в Day можна змінити, поки в колонці
+           немає закритих годин; закрита — із замком. */
+        var shut = dvOwnAll().some(function (e) { return e.task === c.task && isLocked(e); });
+        h += shut
+          ? '<th class="dv-col"><span class="dv-th dv-th-shut" data-tip="Partly finalised — the task can’t be changed">' + inner + '<span class="dv-lock">' + ICO_LOCK + '</span></span></th>'
+          : '<th class="dv-col' + (just.t === c.task ? ' dv-just' : '') + '"><button type="button" class="dv-th" data-dv-edit="' + Shell.esc(c.task) + '" data-tip="Change the task">' + inner + '</button></th>';
       } else if (c.k === 'alw') {
         var q = 0;
         own.forEach(function (e) {
@@ -6343,6 +6492,8 @@
   el('date-dd-panel').addEventListener('click', function () {
     if (view !== 'day') return;
     var b = bounds(); if (!b) return;
+    /* День є в новому діапазоні — лишаємо його. */
+    if (days().map(iso).indexOf(dv.date) !== -1) { dvRender(); return; }
     var wd = (fromIso(dv.date).getDay() + 6) % 7;
     dv.date = iso(addDays(fromIso(b.from), wd));
     dv.sel = Object.create(null); dv.review = false;
@@ -6592,9 +6743,14 @@
       var old = dvEditing;
       dvTpClose();
       if (task === old) return;
-      dvOwnAll().forEach(function (e) { if (e.task === old && !isLocked(e)) { e.task = task; e.levels = lv.slice(); } });
+      dvOwnAll().forEach(function (e) {
+        if (e.task !== old || isLocked(e)) return;
+        reopenIfApproved(e);
+        e.task = task; e.levels = lv.slice();
+      });
       dvExtra().forEach(function (x) { if (x.task === old) x.task = task; });
       dvSaved();
+      if (reopened.length) tellReopened(); else Shell.snackbar('Task changed for ' + fmtDay(fromIso(dv.date)) + '.');
       return;
     }
     dvExtra().push({ task: task, site: dv.site, alw: ap && ap.value ? ap.value : '' });
