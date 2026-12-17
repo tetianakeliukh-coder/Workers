@@ -1632,6 +1632,14 @@
   </div>
 </div>
 
+<!-- Version 1 — знімок, що пішов Стейну 16 грудня (TMS-01-i5).
+     Version 2 — живий файл, нова концепція current tasks (17 грудня). -->
+<div class="vp-switch" id="ver-switch" role="group" aria-label="Release">
+  <span class="sw-label">Version</span>
+  <button type="button" data-go="rounds/TMS-01-i5/timesheets-flat-entry.html" data-ver="1">Version 1</button>
+  <button type="button" data-go="timesheets-flat-entry.html" data-ver="2">Version 2</button>
+</div>
+
 <div class="vp-switch" id="role-switch" role="group" aria-label="Role">
   <span class="sw-label">Role</span>
   <button type="button" data-sup-role="sup" class="on">Supervisor</button>
@@ -1644,6 +1652,22 @@
 (function () {
   'use strict';
   var el = function (id) { return document.getElementById(id); };
+
+  /* Версії прототипу. Знімок у rounds/ знає себе за адресою: там
+     Version 1 — це він сам, а Version 2 — живий файл двома рівнями вище.
+     Локально (сервер з кореня OPMS) знімок лежить у workers/rounds/. */
+  (function () {
+    var path = location.pathname, frozen = path.indexOf('/rounds/') !== -1;
+    var v1 = el('ver-switch').querySelector('[data-ver="1"]'), v2 = el('ver-switch').querySelector('[data-ver="2"]');
+    var localRoot = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && path.indexOf('/workers/') !== 0;
+    if (frozen) { v1.setAttribute('data-go', 'timesheets-flat-entry.html'); v2.setAttribute('data-go', '../../timesheets-flat-entry.html'); }
+    else if (localRoot) v1.setAttribute('data-go', 'workers/rounds/TMS-01-i5/timesheets-flat-entry.html');
+    (frozen ? v1 : v2).classList.add('on');
+    el('ver-switch').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-go]');
+      if (b && !b.classList.contains('on')) location.href = b.getAttribute('data-go');
+    });
+  })();
 
   /* ─── Dates ───────────────────────────────────────────────────────── */
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
