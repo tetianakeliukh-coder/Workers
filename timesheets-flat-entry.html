@@ -707,6 +707,18 @@
   #cols-wrap { display: none !important; }
   body.view-day #cols-panel { display: none; }
   #sup-pick .dd-trigger { min-width: 220px; }
+  /* Version 2: All entries — окрема сторінка. */
+  .title-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .crumbs { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; }
+  .crumbs a { color: var(--grey-700); text-decoration: none; }
+  .crumbs a:hover { color: var(--primary); text-decoration: underline; }
+  .crumbs .sep { color: var(--grey-400); display: flex; }
+  .crumbs .current { color: var(--text-main); font-weight: 500; }
+  body.payroll .crumbs { display: none !important; }
+  .tb-sep { width: 1px; height: 20px; background: var(--grey-300); }
+  body.page-entries #modeswitch, body.page-entries #btn-entries, body.page-entries .tb-sep,
+  body.page-entries #all-hours-wrap, body.page-entries #sup-pick, body.page-entries #site-pick { display: none !important; }
+  #site-pick .dd-trigger { min-width: 200px; }
   .dv-step .dv-arr, .dv-step .dv-date { display: none; }
   /* Payroll у Day лише дивиться, як у Period: не правка, не апрув. */
   body.payroll .dv-tbl .hr-view, body.payroll .dv-tbl .dv-th { pointer-events: none; cursor: default; }
@@ -1317,25 +1329,35 @@
     <div class="content">
 
       <div class="page-header">
-        <h1 class="page-title" id="page-title">Timesheets</h1>
+        <div class="title-wrap">
+          <!-- Version 2 (D13): All entries — сторінка всередині модуля, назад крихтами. -->
+          <nav class="crumbs" id="crumbs" aria-label="Breadcrumb" hidden>
+            <a href="#" id="crumb-back">Supervisor Timesheets</a>
+            <span class="sep" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="current">All entries</span>
+          </nav>
+          <h1 class="page-title" id="page-title">Timesheets</h1>
+        </div>
         <div class="header-actions">
           <!-- Left to right: whether the work is saved, which period, how it
                is laid out, and the one thing to do — read from the button
                inwards, the order is the order of importance. -->
           <span class="save-state" id="save-state" data-state="idle">All changes saved</span>
-          <div class="seg" id="modeswitch">
-            <button class="seg-btn active" type="button" data-mode="period">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3.5" width="12" height="10.5" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 6.5h12M5.5 2v3M10.5 2v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-              Period
+          <div class="dd-wrap" id="sup-pick" hidden>
+            <button class="dd-trigger" type="button" id="sup-trigger">
+              <span>Supervisor: <span id="sup-value"></span></span>
+              <svg class="dd-caret" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
-            <button class="seg-btn" type="button" data-mode="day">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3.5" width="12" height="10.5" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 6.5h12M5.5 2v3M10.5 2v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><rect x="5.5" y="8.5" width="3" height="3" rx=".6" fill="currentColor"/></svg>
-              Day
+            <div class="dd-panel" id="sup-panel"></div>
+            <select id="sup-of" hidden></select>
+          </div>
+          <!-- Version 2, R44: сайт — головний вибір у шапці. Один сайт — вибору немає. -->
+          <div class="dd-wrap" id="site-pick" hidden>
+            <button class="dd-trigger" type="button" id="site-trigger">
+              <span>Site: <span id="site-value"></span></span>
+              <svg class="dd-caret" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
-            <button class="seg-btn" type="button" data-mode="list">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.5" y="2" width="11" height="12" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M5.5 6h5M5.5 9h5M5.5 12h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-              Entries
-            </button>
+            <div class="dd-panel" id="site-panel"></div>
           </div>
           <div class="dd-wrap" id="date-dd">
             <button class="dd-trigger" type="button">
@@ -1350,7 +1372,7 @@
                — start a task that is not on it yet. -->
           <button class="btn-primary" type="button" id="btn-new-task">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 3.5v9M3.5 8h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-            Add task
+            <span id="new-task-label">Add task</span>
           </button>
         </div>
       </div>
@@ -1368,14 +1390,18 @@
           </label>
         </div>
         <div class="toolbar-right">
-          <div class="dd-wrap" id="sup-pick" hidden>
-            <button class="dd-trigger" type="button" id="sup-trigger">
-              <span>Supervisor: <span id="sup-value"></span></span>
-              <svg class="dd-caret" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div class="seg" id="modeswitch">
+            <button class="seg-btn active" type="button" data-mode="period">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3.5" width="12" height="10.5" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 6.5h12M5.5 2v3M10.5 2v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              Period
             </button>
-            <div class="dd-panel" id="sup-panel"></div>
-            <select id="sup-of" hidden></select>
+            <button class="seg-btn" type="button" data-mode="day">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3.5" width="12" height="10.5" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M2 6.5h12M5.5 2v3M10.5 2v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><rect x="5.5" y="8.5" width="3" height="3" rx=".6" fill="currentColor"/></svg>
+              Day
+            </button>
           </div>
+          <button class="btn-text" type="button" id="btn-entries">All entries</button>
+          <span class="tb-sep" aria-hidden="true"></span>
           <label class="all-hours" id="all-hours-wrap">
             <input type="checkbox" id="all-hours" role="switch" />
             <span class="sw" aria-hidden="true"></span>
@@ -2324,7 +2350,19 @@
   function bookedWhere(e) {
     return elseWhere(e) === 'another site' ? 'Booked on another site' : 'Booked under another supervisor';
   }
-  function foreign(e) { return !state.payroll && !e.isNew && e.sup !== MY_SUP_(); }
+  function foreign(e) {
+    /* All entries для суперінтенданта — усі супервайзери; звужує Filters. */
+    if (state.mode === 'list' && state.asSup) return false;
+    return !state.payroll && !e.isNew && e.sup !== MY_SUP_();
+  }
+  /* Version 2, R44: Period і Day — по одному сайту. Сайти — ті, що веде
+     супервайзер, чий екран. */
+  function siteOpts() {
+    return Object.keys(SUPS).filter(function (k) { return (SUPS[k] || []).indexOf(MY_SUP_()) !== -1; }).sort();
+  }
+  function offSite(e) {
+    return state.mode !== 'list' && !!state.site && !foreign(e) && e.site !== state.site;
+  }
 
   function rows() {
     var b = bounds(), q = state.q.toLowerCase();
@@ -2336,6 +2374,7 @@
       /* Other supervisors' hours are context, not work: off unless asked
          for, and forced on while approving. (R16, R17) */
       if (foreign(e) && !showAll()) return false;
+      if (offSite(e)) return false;
       if (b && (e.date < b.from || e.date > b.to)) return false;
       if (state.mode === 'list') {
         if (!noTab && etabOf(e) !== state.etab) return false;
@@ -4628,7 +4667,9 @@
     });
     sel.addEventListener('change', function () {
       state.asSup = this.value;
+      syncSite();
       clearPick(); leaveReview();
+      render();
     });
     [].slice.call(document.querySelectorAll('#role-switch button')).forEach(function (b) {
       b.addEventListener('click', function () {
@@ -4637,11 +4678,11 @@
         var role = b.getAttribute('data-sup-role'), isSuper = role === 'super';
         el('sup-pick').hidden = !isSuper;
         state.asSup = isSuper ? sel.value : '';
+        syncSite();
         /* Payroll працює в Entries: сирі дані, експорт, масовий Finalise. */
         state.payroll = role === 'pay';
         el('btn-new-task').hidden = state.payroll;
         document.body.classList.toggle('payroll', state.payroll);
-        el('page-title').textContent = state.payroll ? 'Timesheets' : 'Supervisor Timesheets';
         /* Payroll приходить по апрувнуте — з нього й починає. */
         state.filters.status = Object.create(null);
         /* D11: payroll починає з Approved, супервайзер — з Open & Submitted. */
@@ -4910,13 +4951,18 @@
 
   var RANGES = [
     { k: 'week',     label: 'Current week' },
-    { k: 'lastweek', label: 'Last week' }
+    { k: 'lastweek', label: 'Last week' },
+    { k: 'all',      label: 'All time', entries: true }
   ];
   var CHECK = '<svg class="dd-check" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3.5 3.5L13 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  el('date-dd-panel').innerHTML = RANGES.map(function (r) {
-    return '<button class="dd-item' + (r.k === state.range ? ' active' : '') + '" type="button" data-range="' + r.k + '">' +
-      CHECK + r.label + '</button>';
-  }).join('');
+  function renderRanges() {
+    el('date-dd-panel').innerHTML = RANGES.filter(function (r) { return !r.entries || view === 'list'; }).map(function (r) {
+      return '<button class="dd-item' + (r.k === state.range ? ' active' : '') + '" type="button" data-range="' + r.k + '">' +
+        CHECK + r.label + '</button>';
+    }).join('');
+    el('date-dd-value').textContent = RANGES.filter(function (r) { return r.k === state.range; })[0].label;
+  }
+  renderRanges();
   el('date-dd-panel').addEventListener('click', function (e) {
     var b = e.target.closest('[data-range]');
     if (!b) return;
@@ -5547,6 +5593,14 @@
   function renderAddPop() {
     var sup = state.asSup ? ap.sup : MY_SUP_();
     var html = '';
+    /* Version 2: у Period супервайзер і сайт уже вибрані в шапці —
+       питаємо тільки воркера. */
+    if (state.mode !== 'list') {
+      ap.site = state.site || sitesOf(sup)[0] || '';
+      el('ap-fields').innerHTML = apSelect('worker', 'Worker', crewOf(sup), ap.worker);
+      el('ap-go').disabled = !(sup && ap.site && ap.worker);
+      return;
+    }
     /* Суперінтендант додає за будь-якого супервайзера; якщо не за того,
        чий зараз вид, — вид перемикається на нього (Стейн, 16 грудня). */
     if (state.asSup) html += apSelect('sup', 'Supervisor', ALL_SUPS, ap.sup);
@@ -5800,6 +5854,31 @@
     render();
   });
 
+  /* Version 2: All entries і назад. Період переходить разом зі сторінкою. */
+  var backView = 'period';
+  el('btn-entries').addEventListener('click', function () {
+    backView = view === 'day' ? 'day' : 'period';
+    if (view === 'day') dvLeave();
+    state.filters = { status: Object.create(null), sup: Object.create(null) };
+    state.q = ''; el('search').value = '';
+    setMode('list');
+    collapsed = Object.create(null);
+    unpinAll();
+    render();
+    window.scrollTo(0, 0);
+  });
+  el('crumb-back').addEventListener('click', function (e) {
+    e.preventDefault();
+    state.filters = { status: Object.create(null), sup: Object.create(null) };
+    state.q = ''; el('search').value = '';
+    clearPick();
+    if (backView === 'day') { setMode('period'); dvOpenDay(dvDefaultDate()); return; }
+    setMode('period');
+    collapsed = Object.create(null);
+    unpinAll();
+    render();
+  });
+
   /* The view is remembered (19 Nov): the supervisor comes back to the one
      they used last, and a reload does not throw it away. */
   /* Period — основний вид і перша вкладка (Тетяна, 16 грудня). Новий
@@ -5810,14 +5889,47 @@
      просто на екрані замість неї день. */
   var view = 'period';
   function setMode(m) {
+    var wasList = view === 'list';
     view = m === 'list' ? 'list' : m === 'day' ? 'day' : 'period';
     state.mode = view === 'list' ? 'list' : 'period';
     document.body.classList.toggle('view-day', view === 'day');
+    /* Version 2 (D13): Entries — окрема сторінка «All entries». */
+    document.body.classList.toggle('page-entries', view === 'list');
+    el('crumbs').hidden = view !== 'list';
+    el('page-title').textContent = view === 'list' ? 'All entries' : 'Supervisor Timesheets';
+    el('new-task-label').textContent = view === 'list' ? 'Add entry' : 'Add task';
+    /* All time — тільки на All entries; назад — знову тиждень. */
+    if (wasList && view !== 'list' && state.range === 'all') state.range = 'week';
+    if (typeof renderRanges === 'function') renderRanges();
+    if (typeof syncSite === 'function') syncSite();
     el('modeswitch').querySelectorAll('.seg-btn').forEach(function (x) {
       x.classList.toggle('active', x.getAttribute('data-mode') === view);
     });
     try { localStorage.setItem(MODE_KEY, view); } catch (err) {}
   }
+  function syncSite() {
+    var opts = siteOpts();
+    if (opts.indexOf(state.site) === -1) state.site = opts[0] || '';
+    el('site-pick').hidden = opts.length < 2;
+    el('site-value').textContent = state.site;
+    el('site-panel').innerHTML = opts.map(function (x) {
+      return '<button class="dd-item' + (x === state.site ? ' active' : '') + '" type="button" data-site="' + Shell.esc(x) + '">' +
+        '<svg class="dd-check" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3.5 3.5L13 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+        Shell.esc(x) + '</button>';
+    }).join('');
+  }
+  el('site-panel').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-site]');
+    if (!b) return;
+    state.site = b.getAttribute('data-site');
+    syncSite();
+    Shell.closeAllDropdowns();
+    clearPick();
+    if (typeof dv !== 'undefined') { dv.sel = Object.create(null); dv.review = false; }
+    unpinAll();
+    render();
+  });
+  syncSite();
   var bootView = null;
   try { bootView = localStorage.getItem(MODE_KEY); setMode(bootView === 'day' ? 'period' : bootView); } catch (err) {}
   if (!GROUP_BY_UI) el('gb-wrap').style.display = 'none';
@@ -5847,7 +5959,7 @@
   /* Тетяна, 16 грудня: у Day немає вибору сайту — це всі мої години за
      день (чи завжди один сайт на супервайзера — питання до Стейна). */
   function dvOwnAll() {
-    return ENTRIES.filter(function (e) { return e.date === dv.date && !foreign(e); });
+    return ENTRIES.filter(function (e) { return e.date === dv.date && !foreign(e) && (!state.site || e.site === state.site); });
   }
   /* Те, що на екрані: фільтри з дровера і пошук. */
   function dvPass(e) {
@@ -5878,8 +5990,9 @@
       else delete e.dvStub;
     }
   }
-  function dvExtraW() { return dv.extraW[dv.date] || (dv.extraW[dv.date] = []); }
-  function dvExtra() { return dv.extra[dv.date] || (dv.extra[dv.date] = []); }
+  function dvKey() { return dv.date + '|' + (state.site || ''); }
+  function dvExtraW() { return dv.extraW[dvKey()] || (dv.extraW[dvKey()] = []); }
+  function dvExtra() { return dv.extra[dvKey()] || (dv.extra[dvKey()] = []); }
   function dvWorkerState(list) {
     var st = list.map(entryState);
     if (!st.length) return 'Open';
@@ -6414,7 +6527,8 @@
       return;
     }
     if (editTask) dv.site = dvSiteOf(editTask);
-    var mine = dvMySites();
+    /* Version 2: сайт вибрано в шапці — Add task у Day його не питає. */
+    var mine = [state.site || dv.site];
     if (mine.indexOf(dv.site) === -1) dv.site = mine[0] || dv.site;
     var f = SITE_FIELDS[dv.site] || [], cur = editTask ? editTask.split(' | ') : [];
     var html = (mine.length > 1 && !editTask
