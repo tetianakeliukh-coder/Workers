@@ -2408,9 +2408,60 @@
     return state.mode !== 'list' && !!state.site && !foreign(e) && e.site !== state.site;
   }
 
+  /* ─── R36: current tasks (Стейн, 17 грудня; спека current-tasks-spec.md) ──
+     Поточна таска — пара «воркер + таска» (з її сайтом і супервайзером).
+     Видно з тижня, коли її додали (from), і в усіх наступних. Рядок без
+     годин виглядає як будь-який рядок — нового стану немає. Для прототипу
+     поточними стають усі таски з годинами за останні два тижні. */
+  var curSeq = 0;
+  var CURRENT = (function () {
+    var out = [], seen = Object.create(null), lw = weekBounds(1).from;
+    ENTRIES.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (e) {
+      if (e.date < lw || !e.task || e.status === 'Finalised') return;
+      var k = [e.site, e.sup, e.worker, e.task].join('\u00a7');
+      if (seen[k]) return;
+      seen[k] = 1;
+      out.push({ id: 'c' + (++curSeq), site: e.site, sup: e.sup, worker: e.worker, project: e.project,
+        task: e.task, levels: (e.levels && e.levels.length ? e.levels : String(e.task).split(' | ')).slice(),
+        from: iso(mondayOf(fromIso(e.date))) });
+    });
+    /* Дві таски, які додали минулого тижня, а годин на них ще немає, —
+       щоб було видно рядок поточної таски без годин. */
+    var site = OWN_SITES[0], lv = SITE_FIELDS[site] || [], made = 0;
+    out.filter(function (c) { return c.sup === HOME_NAME && c.site === site; }).forEach(function (c, n) {
+      if (made >= 2 || !lv.length) return;
+      if (out.some(function (x) { return x.worker === c.worker && x.from === lw && x !== c && x.made; })) return;
+      var levels = lv.map(function (f, i) { return f.values[(i + n + 2) % f.values.length]; });
+      var task = levels.join(' | ');
+      if (out.some(function (x) { return x.worker === c.worker && x.task === task; })) return;
+      out.push({ id: 'c' + (++curSeq), site: site, sup: HOME_NAME, worker: c.worker, project: c.project,
+        task: task, levels: levels, from: lw, made: true });
+      made++;
+    });
+    return out;
+  })();
+  function curKey(c) { return [c.site, c.sup, c.worker, c.task].join('\u00a7'); }
+  var stubCache = Object.create(null);
+  function curStub(c, date) {
+    var s = stubCache[c.id] || (stubCache[c.id] = { id: 'cur-' + c.id, cur: c, status: 'Draft', hours: '',
+      allowances: [], start: '', finish: '', comment: '' });
+    s.site = c.site; s.sup = c.sup; s.worker = c.worker; s.project = c.project;
+    s.task = c.task; s.levels = c.levels; s.by = c.worker; s.editedBy = c.worker;
+    s.date = date;
+    return s;
+  }
+  /* Рядки Period для поточних тасок, у яких у цьому періоді ще немає
+     годин. Є години — таска вже має свій рядок, другий не потрібен. */
+  function curStubs() {
+    if (state.mode === 'list') return [];
+    var b = bounds(), has = Object.create(null);
+    ENTRIES.forEach(function (e) { if (!b || (e.date >= b.from && e.date <= b.to)) has[taskKey(e)] = 1; });
+    return CURRENT.filter(function (c) { return (!b || c.from <= b.to) && !has[curKey(c)]; })
+      .map(function (c) { return curStub(c, b ? b.from : iso(TODAY)); });
+  }
   function rows() {
     var b = bounds(), q = state.q.toLowerCase();
-    return ENTRIES.concat(pending).filter(function (e) {
+    return ENTRIES.concat(pending, curStubs()).filter(function (e) {
       /* A row being added is on screen because it was just added, not
          because it matched anything — half of it is still blank. */
       if (e.isNew) return true;
@@ -2419,7 +2470,7 @@
          for, and forced on while approving. (R16, R17) */
       if (foreign(e) && !showAll()) return false;
       if (offSite(e)) return false;
-      if (b && (e.date < b.from || e.date > b.to)) return false;
+      if (b && !e.cur && (e.date < b.from || e.date > b.to)) return false;
       if (state.mode === 'list') {
         if (!noTab && etabOf(e) !== state.etab) return false;
       } else if (anyOn(state.filters.status) && !state.filters.status[entryState(e)]) return false;
@@ -2516,7 +2567,7 @@
   function unitsIn(list) {
     var out = [];
     list.forEach(function (e) {
-      if (e.isNew || !actable(e)) return;
+      if (e.isNew || e.cur || !actable(e)) return;
       out.push({ key: e.id, worker: e.worker, date: e.date, site: e.site, e: e });
     });
     return out;
@@ -2566,7 +2617,7 @@
      the margin says why: a tick for approved, a lock for finalised. */
   function allClosed(list) {
     var n = 0, shut = 0;
-    list.forEach(function (e) { if (e.isNew) return; n++; if (!actable(e)) shut++; });
+    list.forEach(function (e) { if (e.isNew || e.cur) return; n++; if (!actable(e)) shut++; });
     return n > 0 && n === shut;
   }
   /* Блідий рядок — тільки Finalised: його вже не править ніхто. Approved
@@ -2591,6 +2642,8 @@
   }
   function pickCellFor(list) {
     if (allClosed(list)) return closedCell(list);
+    if (!unitsIn(list).length && list.some(function (e) { return e.cur; }))
+      return '<td class="col-pick"><span class="chk disabled" aria-disabled="true" data-tip="No hours yet"></span></td>';
     return '<td class="col-pick">' + chkHtml(pickState(list), 'data-pickset="' + setRef(list) + '"') + '</td>';
   }
 
@@ -3558,6 +3611,7 @@
   var inFlight = Object.create(null);     // cells on their way in
 
   function entryById(id) {
+    if (String(id).indexOf('cur-') === 0) return stubCache[String(id).slice(4)] || null;
     return ENTRIES.concat(pending).filter(function (x) { return x.id === id; })[0] || null;
   }
   function splitKey(k) { var at = k.indexOf('|'); return { id: k.slice(0, at), date: k.slice(at + 1) }; }
@@ -3683,17 +3737,18 @@
     if (!(k in draft)) return null;
     var p = splitKey(k), e = entryById(p.id), c = draft[k];
     if (!e) { delete draft[k]; return null; }
-    if (e.date === p.date) {
+    if (e.date === p.date && !e.cur) {
       e.hours = c.h; e.start = c.s; e.finish = c.f; e.allowances = c.a || [];
       delete draft[k];
       return k;
     }
     delete draft[k];
-    if (!(Number(c.h) > 0)) return null;
+    if (!(Number(c.h) > 0) && !(c.a || []).length) return null;
     var made = Object.assign({}, e, {
       id: 'e' + (ENTRIES.length + 1000), date: p.date, status: 'Draft', comment: '',
       hours: c.h, start: c.s, finish: c.f, allowances: c.a || []
     });
+    delete made.cur;
     ENTRIES.push(made);
     return made.id + '|' + p.date;
   }
@@ -4284,7 +4339,12 @@
      cannot be deleted — that would undo an approval by the back door. */
   function delBtn(group, off) {
     if (!group || !group.length) return '';
-    var shut = group.some(function (x) { return entryState(x) === 'Finalised'; });
+    /* R36: у Period кошик прибирає поточну таску з усіх тижнів і відкриті
+       години цього періоду; фіналізовані лишаються. Вимкнений — лише коли
+       в рядку все фіналізоване. */
+    var shut = state.mode === 'period'
+      ? group.every(function (x) { return entryState(x) === 'Finalised'; })
+      : group.some(function (x) { return entryState(x) === 'Finalised'; });
     var what = state.mode === 'period' ? 'this task' : 'this entry';
     return '<button class="row-act row-drop" type="button" data-del="' +
       group.map(function (x) { return x.id; }).join(',') + '" aria-label="Delete ' + what + '"' +
@@ -4310,8 +4370,9 @@
       /* Закрите (Approved, Finalised) не видаляють: кошик лишається на
          місці, але явно вимкнений — і коли закрита лише частина рядка
          (Тетяна, 15 грудня). */
-      out = '<span class="row-acts"><button class="row-act" type="button" data-dup="' + e.id +
-        '" aria-label="Duplicate this row" data-tip="Duplicate this row"' + off + '>' + ICO_DUP + '</button>' +
+      /* Рядок поточної таски без годин копіювати нічого — лише прибрати. */
+      out = '<span class="row-acts">' + (e.cur ? '' : '<button class="row-act" type="button" data-dup="' + e.id +
+        '" aria-label="Duplicate this row" data-tip="Duplicate this row"' + off + '>' + ICO_DUP + '</button>') +
         delBtn(group || [e], off) + '</span>';
     } else if (state.editing && addKey != null && canAddUnder(addKey)) {
       out = '<button class="row-act" type="button" data-addhere="' + Shell.esc(addKey) +
@@ -5246,9 +5307,17 @@
     });
     Object.keys(draft).forEach(function (k) {
       var id = k.slice(0, k.indexOf('|')), date = k.slice(k.indexOf('|') + 1);
-      var e = ENTRIES.concat(pending).filter(function (x) { return x.id === id; })[0];
+      var e = entryById(id);
       if (!e) return;
       var c = draft[k];
+      if (e.cur) {
+        if (!(Number(c.h) > 0) && !(c.a || []).length) return;
+        var made = Object.assign({}, e, { id: 'e' + (ENTRIES.length + 1000), date: date, status: 'Draft',
+          hours: c.h, start: c.s, finish: c.f, allowances: c.a || [] });
+        delete made.cur;
+        ENTRIES.push(made);
+        return;
+      }
       if (e.date === date) {
         var was = [String(e.hours), e.start || '', e.finish || '', JSON.stringify(e.allowances || [])].join('|');
         var now = [String(c.h), c.s || '', c.f || '', JSON.stringify(c.a || [])].join('|');
@@ -5347,7 +5416,7 @@
   function openCell(btn) {
     popKey = btn.getAttribute('data-cell');
     var id = popKey.slice(0, popKey.indexOf('|')), date = popKey.slice(popKey.indexOf('|') + 1);
-    var e = ENTRIES.concat(pending).filter(function (x) { return x.id === id; })[0];
+    var e = entryById(id);
     var c = draft && popKey in draft ? draft[popKey]
           : (e && e.date === date
               ? { h: e.hours, s: e.start || '', f: e.finish || '', a: (e.allowances || []).slice() }
@@ -5441,7 +5510,7 @@
     }
     if (isNaN(v) || v < 0) v = 0;
     var id = popKey.slice(0, popKey.indexOf('|')), date = popKey.slice(popKey.indexOf('|') + 1);
-    var e = ENTRIES.concat(pending).filter(function (x) { return x.id === id; })[0];
+    var e = entryById(id);
     /* Nobody works more than a day in a day — but silently cutting what
        was typed back to the room left loses the thing the person meant to
        say. The figure is kept, the cell is marked, and Save is what
@@ -5619,12 +5688,36 @@
     e.stopPropagation();
     var ids = Object.create(null);
     del.getAttribute('data-del').split(',').forEach(function (id) { ids[id] = true; });
-    var gone = [];
+    var gone = [], period = state.mode === 'period';
     for (var i = ENTRIES.length - 1; i >= 0; i--) {
-      if (ids[ENTRIES[i].id]) gone.unshift({ at: i, e: ENTRIES.splice(i, 1)[0] });
+      if (!ids[ENTRIES[i].id]) continue;
+      if (period && entryState(ENTRIES[i]) === 'Finalised') continue;
+      gone.unshift({ at: i, e: ENTRIES.splice(i, 1)[0] });
     }
-    if (!gone.length) return;
+    /* Поточна таска цього рядка перестає бути поточною всюди. */
+    var curGone = [];
+    if (period) {
+      var keys = Object.create(null);
+      Object.keys(ids).forEach(function (id) { var x = entryById(id) || (gone.filter(function (g) { return g.e.id === id; })[0] || {}).e; if (x) keys[taskKey(x)] = 1; });
+      for (var j = CURRENT.length - 1; j >= 0; j--) {
+        if (keys[curKey(CURRENT[j])]) curGone.unshift({ at: j, c: CURRENT.splice(j, 1)[0] });
+      }
+    }
+    if (!gone.length && !curGone.length) return;
     gone.forEach(function (g) { delete picked[keyOf(g.e)]; });
+    if (curGone.length) {
+      render();
+      Shell.snackbar('Removed from all weeks.', {
+        ms: 6000,
+        action: { label: 'Undo', onClick: function () {
+          gone.forEach(function (g) { ENTRIES.splice(g.at, 0, g.e); });
+          curGone.forEach(function (g) { CURRENT.splice(g.at, 0, g.c); });
+          render();
+          Shell.snackbar('Restored.');
+        } }
+      });
+      return;
+    }
     var hrs = gone.reduce(function (n, g) { return n + (Number(g.e.hours) || 0); }, 0);
     var e0 = gone[0].e, code = String(e0.task || '').split(' | ')[0] || 'Task';
     render();
@@ -5941,11 +6034,44 @@
     }
     /* A task is its levels, in order, as far as they have been given. */
     r.task = (r.levels || []).filter(Boolean).join(' | ');
+    if (makeCurrent(r)) return;
     renderTaskPop();
     render();
     anchorTaskPop();
   });
 
+  /* R36: у Period Add task додає поточну таску — без годин, з цього тижня
+     і далі. Пояснення — у snackbar перші три рази (спека §3). */
+  var CUR_TOLD = 'opms-cur-told';
+  function makeCurrent(r) {
+    if (state.mode !== 'period' || !r.isNew || rowGaps(r).length) return false;
+    var lv = SITE_FIELDS[r.site] || [];
+    if (!lv.every(function (f, i) { return r.levels[i]; })) return false;
+    var b = bounds();
+    var c = { id: 'c' + (++curSeq), site: r.site, sup: r.sup, worker: r.worker, project: r.project,
+      task: r.task, levels: r.levels.slice(), from: iso(mondayOf(fromIso(b ? b.from : iso(TODAY)))) };
+    pending = pending.filter(function (x) { return x.id !== r.id; });
+    delete pinnedAt[r.id];
+    closeTaskPop();
+    if (CURRENT.some(function (x) { return curKey(x) === curKey(c); })) {
+      render();
+      Shell.snackbar('Already on ' + c.worker + '\u2019s timesheet.');
+      return true;
+    }
+    CURRENT.push(c);
+    /* Те, що встигли ввести в рядок, поки він додавався, — у години таски. */
+    Object.keys(draft).forEach(function (k) {
+      if (k.indexOf(r.id + '|') !== 0) return;
+      draft['cur-' + c.id + k.slice(r.id.length)] = draft[k];
+      delete draft[k];
+    });
+    justAdded = 'cur-' + c.id;
+    render();
+    var n = 0;
+    try { n = Number(localStorage.getItem(CUR_TOLD)) || 0; localStorage.setItem(CUR_TOLD, n + 1); } catch (err) {}
+    Shell.snackbar(n < 3 ? 'Task added. It stays in every week until you delete it.' : 'Task added.', { ms: n < 3 ? 6000 : 4000 });
+    return true;
+  }
   el('tp-clear').addEventListener('click', function () {
     var r = tpRow();
     if (!r) return;
@@ -6118,9 +6244,18 @@
   function dvMySites() {
     return Object.keys(SUPS).filter(function (k) { return (SUPS[k] || []).indexOf(MY_SUP_()) !== -1; });
   }
+  /* R36 у Day: поточні таски цього сайту і супервайзера на цей день. */
+  function dvCur() {
+    var q = (state.q || '').toLowerCase();
+    return CURRENT.filter(function (c) {
+      return c.site === state.site && c.sup === MY_SUP_() && c.from <= dv.date &&
+        (!q || c.worker.toLowerCase().indexOf(q) !== -1 || String(c.task).toLowerCase().indexOf(q) !== -1);
+    });
+  }
   function dvSiteOf(t) {
     var e = dvOwnAll().filter(function (x) { return x.task === t; })[0];
     if (e) return e.site;
+    if (CURRENT.some(function (c) { return c.task === t && c.site === state.site; })) return state.site;
     var x = dvExtra().filter(function (y) { return y.task === t && y.site; })[0];
     return x ? x.site : dv.site;
   }
@@ -6224,9 +6359,13 @@
     });
     tasks.sort();
     own.forEach(function (e) { if (e.task && tasks.indexOf(e.task) === -1) tasks.push(e.task); });
+    /* Спека §7: кожна поточна таска — колонка, навіть порожня. */
+    var curT = dv.review ? [] : dvCur();
+    curT.map(function (c) { return c.task; }).sort().forEach(function (t) { if (tasks.indexOf(t) === -1) tasks.push(t); });
     if (!dv.review) dvExtra().forEach(function (x) { if (tasks.indexOf(x.task) === -1) tasks.push(x.task); });
     var workers = [];
     own.forEach(function (e) { if (workers.indexOf(e.worker) === -1) workers.push(e.worker); });
+    curT.forEach(function (c) { if (workers.indexOf(c.worker) === -1) workers.push(c.worker); });
     workers.sort();
     dvExtraW().forEach(function (w) { if (workers.indexOf(w) === -1) workers.push(w); });
     if (dv.review) workers = workers.filter(function (w) { return dv.sel[w]; });
@@ -6749,6 +6888,9 @@
         e.task = task; e.levels = lv.slice();
       });
       dvExtra().forEach(function (x) { if (x.task === old) x.task = task; });
+      CURRENT.forEach(function (c) {
+        if (c.task === old && c.site === state.site && c.sup === MY_SUP_()) { c.task = task; c.levels = lv.slice(); }
+      });
       dvSaved();
       if (reopened.length) tellReopened(); else Shell.snackbar('Task changed for ' + fmtDay(fromIso(dv.date)) + '.');
       return;
