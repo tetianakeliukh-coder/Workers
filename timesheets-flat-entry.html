@@ -961,6 +961,8 @@
   .add-pop { width: 320px; }
   .add-pop .ap-list { max-height: 200px; }
   .add-pop .tp-lab { display: block; margin-bottom: 4px; }
+  .ap-for { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--grey-600); }
+  .lv-trig:disabled { background: var(--grey-100); color: var(--grey-500); cursor: default; }
   .add-pop-title { font-size: 14px; font-weight: 600; color: var(--text-primary, #212121); margin-bottom: 12px; }
   .add-pop .cell-input { width: 100%; }
   /* Усі попапи — один низ: зліва текстова дія (Clear / Cancel), справа
@@ -1148,8 +1150,8 @@
   .wk-name { font-weight: 600; margin-bottom: 8px; }
   .wk-row { display: flex; flex-direction: column; margin-bottom: 8px; font-size: 13px; }
   .wk-row .tp-lab { margin-bottom: 2px; }
-  .dv-aw-seg { display: flex; margin-bottom: 8px; }
-  .dv-aw-seg .seg-btn { flex: 1; }
+  .dv-aw-tabs { margin: 0 -12px 8px; padding: 0 4px; }
+  .dv-aw-tabs .st-tab { font-size: 13px; padding: 6px 10px 8px; }
   .dv-aw-q { padding: 0 0 6px; }
   .dv-aw-list { max-height: 260px; overflow-y: auto; margin: 0 -8px 8px; }
   .dv-aw-t { display: flex; flex-direction: column; text-align: left; }
@@ -1690,7 +1692,7 @@
 <div class="cell-pop task-pop" id="task-pop" role="dialog" aria-label="What this row is for">
   <div id="tp-fields"></div>
   <div class="cp-foot">
-    <button class="btn-text" type="button" id="tp-clear">Clear</button>
+    <button class="btn-text" type="button" id="tp-clear">Cancel</button>
     <button class="btn-primary" type="button" id="tp-done">Done</button>
   </div>
 </div>
@@ -1700,7 +1702,7 @@
      ще й супервайзера. Тоді рядок одразу стає у групу воркера, і вже там
      питають таску. Нічого не стрибає вгору таблиці. -->
 <div class="cell-pop add-pop" id="add-pop" role="dialog" aria-label="Who this task is for">
-  <div class="add-pop-title">Add task</div>
+  <div class="add-pop-title" id="ap-title">Add task</div>
   <div id="ap-fields"></div>
   <div class="cp-foot">
     <button class="btn-text" type="button" id="ap-cancel">Cancel</button>
@@ -1761,8 +1763,8 @@
   <div class="add-pop-title" id="dv-tp-title">Add task</div>
   <div id="dv-tp-fields"></div>
   <div class="cp-foot">
-    <button class="btn-text" type="button" id="dv-tp-cancel">Clear</button>
-    <button class="btn-primary" type="button" id="dv-tp-done">Done</button>
+    <button class="btn-text" type="button" id="dv-tp-cancel">Cancel</button>
+    <button class="btn-primary" type="button" id="dv-tp-done" disabled>Add task</button>
   </div>
 </div>
 
@@ -1911,7 +1913,7 @@
       var grid = ' style="grid-template-columns: repeat(' + (keys.length + 1) + ', minmax(0, 1fr))"';
       return '<div class="lv-col' + (chosen[i] ? '' : ' need') + '"><span class="tp-lab">' + Shell.esc(x.name) + '</span>' +
         (keep ? '<input type="hidden" ' + keep + '="' + i + '" value="' + Shell.esc(chosen[i] || '') + '"' + (chosen[i] ? '' : ' class="need"') + '>' : '') +
-        '<button type="button" class="dd-trigger lv-trig" data-lv-open><span class="lv-tv">' + Shell.esc(chosen[i] || 'Select\u2026') + '</span>' +
+        '<button type="button" class="dd-trigger lv-trig" data-lv-open' + (i > 0 && !chosen[i - 1] ? ' disabled' : '') + '><span class="lv-tv">' + Shell.esc(chosen[i] || 'Select\u2026') + '</span>' +
           '<svg class="dd-caret" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
         '<div class="lv-dd" style="min-width: ' + (keys.length ? Math.min(640, 170 * (keys.length + 1)) + 'px' : '100%') + '">' +
           (keys.length ? '<div class="lv-head"' + grid + '><span>' + Shell.esc(x.name) + '</span>' + keys.map(function (k) { return '<span>' + Shell.esc(k) + '</span>'; }).join('') + '</div>' : '') +
@@ -1923,9 +1925,9 @@
     }).join('') + '</div>';
   }
   /* Поле з одним списком (Worker, Project): той самий вигляд, що й рівень. */
-  function ddList(label, values, chosen, attr) {
+  function ddList(label, values, chosen, attr, off) {
     return '<div class="lv-col' + (chosen ? '' : ' need') + '"><span class="tp-lab">' + Shell.esc(label) + '</span>' +
-      '<button type="button" class="dd-trigger lv-trig" data-lv-open><span class="lv-tv">' + Shell.esc(chosen || 'Select\u2026') + '</span>' +
+      '<button type="button" class="dd-trigger lv-trig" data-lv-open' + (off ? ' disabled' : '') + '><span class="lv-tv">' + Shell.esc(chosen || 'Select\u2026') + '</span>' +
         '<svg class="dd-caret" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
       '<div class="lv-dd" style="min-width: 100%">' + values.map(function (v) {
         return '<button type="button" class="lv-opt' + (v === chosen ? ' on' : '') + '" ' + attr + ' data-v="' + Shell.esc(v) + '"><span class="lv-v">' + Shell.esc(v) + '</span></button>';
@@ -6108,36 +6110,44 @@
       ap.site = state.site || sitesOf(sup)[0] || '';
       ap.levels = ap.levels || [];
       var lv = SITE_FIELDS[ap.site] || [];
+      el('ap-title').innerHTML = 'Add task' + (ap.fixed ? '<span class="ap-for">For ' + Shell.esc(ap.worker) + '</span>' : '');
       el('ap-fields').innerHTML = '<div class="lv-cols">' +
-        ddList('Worker', crewOf(sup).filter(function (w) { return w !== ME; }), ap.worker, 'data-ap-w') +
-        ddList('Project', PROJECTS[ap.site] || [], ap.project, 'data-ap-pj') + '</div>' +
+        (ap.fixed ? '' : ddList('Worker', crewOf(sup).filter(function (w) { return w !== ME; }), ap.worker, 'data-ap-dd="worker"')) +
+        ddList('Project', PROJECTS[ap.site] || [], ap.project, 'data-ap-dd="project"') + '</div>' +
         lvPicker(ap.site, ap.levels, 'data-ap-lv');
       el('ap-go').disabled = !(ap.worker && ap.project && lv.every(function (x, i) { return ap.levels[i]; }));
       el('ap-go').textContent = 'Add task';
       return;
     }
+    el('ap-title').textContent = 'Add entry';
     /* Суперінтендант додає за будь-якого супервайзера; якщо не за того,
        чий зараз вид, — вид перемикається на нього (Стейн, 16 грудня). */
-    if (state.asSup) html += apSelect('sup', 'Supervisor', ALL_SUPS, ap.sup);
+    /* Ті самі дропдауни, що в Add task, а не системні (Тетяна, 18 грудня). */
+    html += '<div class="lv-cols">';
+    if (state.asSup) html += ddList('Supervisor', ALL_SUPS, ap.sup, 'data-ap-dd="sup"');
     /* Спершу воркер — про нього супервайзер і думає; сайт лише тоді,
        коли їх у супервайзера кілька. */
-    html += apSelect('worker', 'Worker', sup ? crewOf(sup) : [], ap.worker, !sup);
+    html += ddList('Worker', sup ? crewOf(sup) : [], ap.worker, 'data-ap-dd="worker"', !sup);
     var sites = sup ? sitesOf(sup) : [];
     if (sites.length === 1) ap.site = sites[0];
-    if (sites.length > 1 || state.asSup) html += apSelect('site', 'Site', sites, ap.site, !sup);
-    el('ap-fields').innerHTML = html;
+    if (sites.length > 1 || state.asSup) html += ddList('Site', sites, ap.site, 'data-ap-dd="site"', !sup);
+    el('ap-fields').innerHTML = html + '</div>';
     el('ap-go').disabled = !(sup && ap.site && ap.worker);
+    el('ap-go').textContent = 'Add entry';
   }
-  function openAddPop() {
+  /* Той самий попап і з «+» у рядку воркера: воркер уже відомий. */
+  function openAddPop(anchor, worker) {
     if (popKey) commitCell();
     closeTaskPop();
-    ap = { worker: '', site: '', sup: state.asSup ? state.asSup : '' };
+    ap = { worker: worker || '', fixed: !!worker, site: '', sup: state.asSup ? state.asSup : '' };
     apop.classList.add('open');
     renderAddPop();
-    var b = el('btn-new-task').getBoundingClientRect();
-    apop.style.top = (b.bottom + 6) + 'px';
+    var b = (anchor || el('btn-new-task')).getBoundingClientRect();
+    var top = b.bottom + 6;
+    if (top + apop.offsetHeight > window.innerHeight - 8) top = Math.max(8, b.top - apop.offsetHeight - 6);
+    apop.style.top = top + 'px';
     apop.style.left = Math.max(8, b.right - apop.offsetWidth) + 'px';
-    var first = apop.querySelector('select:not(:disabled)');
+    var first = apop.querySelector('.lv-trig:not(:disabled)');
     if (first) first.focus();
   }
   function closeAddPop() { apop.classList.remove('open'); ap = null; }
@@ -6150,13 +6160,25 @@
     renderAddPop();
   });
   el('ap-fields').addEventListener('click', function (ev) {
-    if (!ap || state.mode === 'list') return;
-    var w = ev.target.closest('[data-ap-w]');
-    if (w) { ap.worker = w.getAttribute('data-v'); renderAddPop(); return; }
-    var pj = ev.target.closest('[data-ap-pj]');
-    if (pj) { ap.project = pj.getAttribute('data-v'); renderAddPop(); return; }
+    if (!ap) return;
+    var d = ev.target.closest('[data-ap-dd]');
+    if (d) {
+      var k = d.getAttribute('data-ap-dd');
+      ap[k] = d.getAttribute('data-v');
+      if (k === 'sup') { ap.site = ''; ap.worker = ''; }
+      renderAddPop();
+      /* Фокус — на наступне незаповнене поле. */
+      var nx = apop.querySelector('.lv-col.need .lv-trig:not(:disabled)'); if (nx) nx.focus();
+      return;
+    }
     var b = ev.target.closest('[data-ap-lv]');
-    if (b) { ap.levels[Number(b.getAttribute('data-ap-lv'))] = b.getAttribute('data-v'); renderAddPop(); }
+    if (b) {
+      var li = Number(b.getAttribute('data-ap-lv'));
+      ap.levels[li] = b.getAttribute('data-v');
+      ap.levels.length = li + 1;   /* зміна вищого рівня очищає нижчі */
+      renderAddPop();
+      var nx = apop.querySelector('.lv-col.need .lv-trig:not(:disabled)'); if (nx) nx.focus();
+    }
   });
   /* Period: одна таска — поточна кожному вибраному воркеру. */
   var justMany = null;
@@ -6249,7 +6271,9 @@
     var add = e.target.closest('[data-addhere]');
     if (!add) return;
     e.stopPropagation();
-    addInlineRow(seedFromKey(add.getAttribute('data-addhere')), add.getAttribute('data-addhere'));
+    var seed = seedFromKey(add.getAttribute('data-addhere'));
+    if (state.mode === 'period' && seed.worker) { if (ap) closeAddPop(); else openAddPop(add, seed.worker); return; }
+    addInlineRow(seed, add.getAttribute('data-addhere'));
   });
 
   /* The same task again, on another day. Everything that said what the
@@ -6331,13 +6355,15 @@
   function openTaskPop(btn) {
     tpId = btn.getAttribute('data-task');
     if (!tpRow()) { tpId = null; return; }
+    tpWas = { levels: (tpRow().levels || []).slice(), task: tpRow().task || '' };
     tpop.classList.add('open');
     renderTaskPop();
     anchorTaskPop();
     var first = tpop.querySelector('select:not(:disabled)');
     if (first) first.focus();
   }
-  function closeTaskPop() { tpop.classList.remove('open'); tpId = null; }
+  var tpWas = null;
+  function closeTaskPop() { tpop.classList.remove('open'); tpId = null; tpWas = null; }
 
   el('tp-fields').addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-tp-lv]');
@@ -6403,11 +6429,9 @@
   }
   el('tp-clear').addEventListener('click', function () {
     var r = tpRow();
-    if (!r) return;
-    r.levels = []; r.task = '';
-    renderTaskPop();
+    if (r && tpWas) { r.levels = tpWas.levels.slice(); r.task = tpWas.task; }
+    closeTaskPop();
     render();
-    anchorTaskPop();
   });
   el('tp-done').addEventListener('click', closeTaskPop);
 
@@ -7206,9 +7230,10 @@
   function dvAwRender() {
     var list = dvAwList(), n = Object.keys(dvAw.pick).length;
     el('dv-tp-fields').innerHTML =
-      '<div class="seg dv-aw-seg">' +
-        '<button type="button" class="seg-btn' + (dvAw.preset === 'crew' ? ' on active' : '') + '" data-dv-awp="crew">My crew</button>' +
-        '<button type="button" class="seg-btn' + (dvAw.preset === 'roster' ? ' on active' : '') + '" data-dv-awp="roster">Site roster</button></div>' +
+      /* Тетяна, 18 грудня: вкладки (st-tab), не сегментний перемикач. */
+      '<div class="st-tabs dv-aw-tabs">' +
+        '<button type="button" class="st-tab' + (dvAw.preset === 'crew' ? ' on' : '') + '" data-dv-awp="crew">My crew</button>' +
+        '<button type="button" class="st-tab' + (dvAw.preset === 'roster' ? ' on' : '') + '" data-dv-awp="roster">Site roster</button></div>' +
       '<div class="dd-search dv-aw-q"><input type="text" data-dv-awq placeholder="Search workers" autocomplete="off" value="' + Shell.esc(dvAw.q) + '"></div>' +
       '<div class="dv-aw-list">' + (list.length ? list.map(function (w) {
         var on = !!dvAw.pick[w], i = workerInfo(w);
@@ -7216,7 +7241,8 @@
           '<span class="cb-box">' + (on ? TICK : '') + '</span><span class="dv-aw-t"><span>' + Shell.esc(w) + '</span>' +
           '<span class="dv-aw-d">' + Shell.esc(i.position + ' | ' + i.roster + ' | ' + i.rr) + '</span></span></button>';
       }).join('') : '<div class="dd-empty">Everyone here is already on the day.</div>') + '</div>';
-    el('dv-tp-done').textContent = n ? 'Add ' + n + ' worker' + (n === 1 ? '' : 's') : 'Add';
+    el('dv-tp-done').textContent = n ? 'Add ' + n + ' worker' + (n === 1 ? '' : 's') : 'Add workers';
+    dvTpSync();
   }
   el('dv-tp-fields').addEventListener('click', function (ev) {
     if (!dvAddingW) return;
@@ -7236,6 +7262,7 @@
     dvEditing = editTask || null;
     dvAddingW = !!worker;
     el('dv-tp-title').textContent = worker ? 'Add workers' : editTask ? 'Change task' : 'Add task';
+    el('dv-tp-done').textContent = editTask ? 'Save' : 'Add task';
     if (worker) {
       /* R51: пресети (моя бригада, ростер сайту), пошук, кілька за раз. */
       dvAw = { preset: 'crew', q: '', pick: Object.create(null) };
@@ -7274,6 +7301,7 @@
     dvTp.classList.add('open');
     /* Під тим, з чого відкрили, як попап таски в основних таблицях. */
     dvPlace(dvTp, anchor);
+    dvTpSync();
     var s0 = dvTp.querySelector('select, .lv-trig'); if (s0) s0.focus();
   }
   el('dv-tp-fields').addEventListener('click', function (ev) {
@@ -7285,8 +7313,10 @@
     inp.classList.remove('need'); col.classList.remove('need');
     [].forEach.call(col.querySelectorAll('.lv-opt'), function (x) { x.classList.toggle('on', x === b); });
     col.classList.remove('open');
+    dvTpSync();
+    var nx = dvTp.querySelector('.lv-col.need .lv-trig:not(:disabled)'); if (nx) nx.focus();
   });
-  function dvTpClose() { dvTp.classList.remove('open', 'tried'); dvAddingW = false; el('dv-tp-done').textContent = 'Done'; }
+  function dvTpClose() { dvTp.classList.remove('open', 'tried'); dvAddingW = false; }
   /* Нова колонка чи рядок може опинитися за краєм — прокрутити до неї. */
   function dvShowJust() {
     var card = el('dv-card'), x = card && card.querySelector('.dv-just');
@@ -7302,12 +7332,18 @@
     if (ev.target.matches('[data-dv-sitepick]')) { dv.site = ev.target.value; dvTpOpen(dvTpAnchor); return; }
     if (ev.target.matches('select')) ev.target.classList.toggle('need', !ev.target.value);
   });
-  el('dv-tp-cancel').addEventListener('click', function () {
-    [].slice.call(dvTp.querySelectorAll('select')).forEach(function (x) { x.value = ''; x.classList.add('need'); });
-    [].slice.call(dvTp.querySelectorAll('input[data-dv-lv]')).forEach(function (x) { x.value = ''; x.classList.add('need'); });
-    [].slice.call(dvTp.querySelectorAll('.lv-opt.on')).forEach(function (x) { x.classList.remove('on'); });
-    [].slice.call(dvTp.querySelectorAll('.lv-col')).forEach(function (x) { x.classList.add('need'); });
-  });
+  /* Тетяна, 18 грудня: Cancel закриває без змін; головна кнопка активна,
+     лише коли все обов'язкове вибрано. */
+  el('dv-tp-cancel').addEventListener('click', dvTpClose);
+  function dvTpSync() {
+    var ok;
+    if (dvAddingW) ok = Object.keys(dvAw.pick).length > 0;
+    else ok = [].every.call(dvTp.querySelectorAll('[data-dv-lv]'), function (x) { return !!x.value; });
+    el('dv-tp-done').disabled = !ok;
+    /* Рівень нижче відкривається, коли вибрано вищий. */
+    var trigs = dvTp.querySelectorAll('.lv-trig'), ins = dvTp.querySelectorAll('[data-dv-lv]');
+    [].forEach.call(trigs, function (t, i) { if (i > 0 && ins[i - 1]) t.disabled = !ins[i - 1].value; });
+  }
   el('dv-tp-done').addEventListener('click', function () {
     if (dvAddingW) {
       var ws = Object.keys(dvAw.pick);
