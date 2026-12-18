@@ -4930,7 +4930,8 @@
         state.filters.status = Object.create(null);
         /* D11: payroll починає з Approved, супервайзер — з Open & Submitted. */
         state.etab = state.payroll ? 'approved' : 'open';
-        if (state.payroll) { if (view === 'day') dvLeave(); setMode('list'); }
+        /* R39: payroll приходить одразу на All entries — за всю історію. */
+        if (state.payroll) { if (view === 'day') dvLeave(); state.range = 'all'; setMode('list'); renderRanges(); }
         clearPick(); leaveReview();
       });
     });
