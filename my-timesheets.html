@@ -7233,13 +7233,15 @@
        a Save, the press is the removal — and a row taken off by a
        misplaced click is a row somebody has to notice is gone before
        they can ask for it back. */
-    /* Version 2: таска зникає з усіх тижнів; години інших тижнів лишаються. */
+    /* Version 2: без годин — одразу, з Undo; з годинами — спершу питаємо
+       (так само в Supervisor Timesheets). */
+    if (!hours) { removeRow(key); return; }
     askConfirm('Remove this task from all weeks?',
       hours ? saidAs(m.levels) + ' has ' + fmtHours(hours) + ' h on it this week.'
-            : saidAs(m.levels) + ' has no hours on it this week.',
-      (hours ? ['The hours entered against it this week are removed with it.'] : []).concat(
-      ['It stops coming back every week. Hours in other weeks stay as they are.',
-       'Undo is offered for a few seconds afterwards.']),
+            : '',
+      ['The hours entered against it this week are removed with it.',
+       'It stops coming back every week. Hours in other weeks stay as they are.',
+       'Undo is offered for a few seconds afterwards.'],
       function () { removeRow(key); });
   }
 

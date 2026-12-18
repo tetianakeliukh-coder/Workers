@@ -1384,6 +1384,16 @@
   #grid .row-act:disabled, #grid tbody tr:hover .row-act:disabled, #grid .row-act:disabled:hover {
     color: var(--grey-300); border-color: transparent; background: none; cursor: not-allowed;
   }
+  /* Підтвердження видалення — як у My Timesheets. */
+  .modal.confirm-modal { max-width: 416px; }
+  .confirm-modal .modal-body { flex: 0 1 auto; padding: 16px 24px 20px; }
+  .confirm-lead { margin: 0; font-size: 14px; line-height: 20px; color: var(--text-main); }
+  .consequence { margin: 12px 0 0; padding: 0; list-style: none; }
+  .consequence li { position: relative; padding: 0 0 0 24px; margin-top: 8px; font-size: 14px; line-height: 20px; color: var(--grey-700); }
+  .consequence li::before { content: ''; position: absolute; left: 7px; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--error); }
+  .btn-danger { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 16px; border-radius: 8px; border: none;
+    background: var(--error); color: var(--white); cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 500; line-height: 18px; }
+  .btn-danger:hover { background: #8a0a19; }
 </style>
 </head>
 <body data-module="timesheets">
@@ -1575,6 +1585,28 @@
      the pane on the right is the whole of one worker's day on one site,
      and approving happens there — the same shape as Documents and Leave
      Requests, where the supervisor is made to open the thing first. -->
+<!-- Підтвердження видалення — лише коли в рядку є години. Те саме вікно, що в My Timesheets. -->
+<div class="modal-backdrop" id="del-modal" role="dialog" aria-modal="true" aria-labelledby="del-title">
+  <div class="modal confirm-modal">
+    <div class="modal-header">
+      <div class="modal-heading"><span class="modal-title" id="del-title">Remove this task from all weeks?</span></div>
+      <button class="modal-close" type="button" data-del-close aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="confirm-lead" id="del-lead"></p>
+      <ul class="consequence" id="del-list"></ul>
+    </div>
+    <div class="modal-footer">
+      <div class="modal-footer-actions">
+        <button class="btn-ghost" type="button" data-del-close>Keep it</button>
+        <button class="btn-danger" type="button" id="del-ok">Remove</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="rv-modal" role="dialog" aria-modal="true" aria-labelledby="rv-title">
   <div class="modal">
     <div class="modal-header">
@@ -4451,11 +4483,11 @@
     var shut = state.mode === 'period'
       ? group.every(function (x) { return entryState(x) === 'Finalised'; })
       : group.some(function (x) { return entryState(x) === 'Finalised'; });
-    var what = state.mode === 'period' ? 'this task' : 'this entry';
+    var what = state.mode === 'period' ? 'Remove from all weeks' : 'Delete this entry';
     return '<button class="row-act row-drop" type="button" data-del="' +
-      group.map(function (x) { return x.id; }).join(',') + '" aria-label="Delete ' + what + '"' +
+      group.map(function (x) { return x.id; }).join(',') + '" aria-label="' + what + '"' +
       (shut ? ' data-tip="Has finalised hours — can\u2019t be deleted" disabled'
-            : ' data-tip="Delete ' + what + '"' + off) + '>' + ICO_BIN + '</button>';
+            : ' data-tip="' + what + '"' + off) + '>' + ICO_BIN + '</button>';
   }
 
   function actCell(e, addKey, group) {
@@ -5820,15 +5852,60 @@
     render();
   });
 
-  /* Deleting a saved task. No confirm dialog: it is taken back from the
-     message that says it happened, the way an approval is. */
+  /* Видалення — однаково тут і в My Timesheets (Тетяна, 18 грудня):
+     без годин — одразу, з Undo у снекбарі; з годинами — спершу
+     підтвердження, яке каже, що саме зникне, і потім теж Undo. */
+  var delAction = null;
+  function askDel(title, lead, points, ok, onYes) {
+    el('del-title').textContent = title;
+    el('del-lead').textContent = lead;
+    el('del-list').innerHTML = points.map(function (p) { return '<li>' + p + '</li>'; }).join('');
+    el('del-ok').textContent = ok;
+    delAction = onYes;
+    el('del-modal').classList.add('open');
+    el('del-ok').focus();
+  }
+  function delClose() { delAction = null; el('del-modal').classList.remove('open'); }
+  el('del-ok').addEventListener('click', function () { var run = delAction; delClose(); if (run) run(); });
+  el('del-modal').addEventListener('click', function (e) {
+    if (e.target === el('del-modal') || e.target.closest('[data-del-close]')) delClose();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && el('del-modal').classList.contains('open')) delClose(); });
+
   el('grid-body').addEventListener('click', function (e) {
     var del = e.target.closest('[data-del]');
     if (!del || del.disabled) return;
     e.stopPropagation();
+    var idList = del.getAttribute('data-del').split(','), period = state.mode === 'period';
+    var all = idList.map(entryById).filter(function (x) { return x && !x.cur; });
+    var going = all.filter(function (x) { return !(period && entryState(x) === 'Finalised'); });
+    var hrs = going.reduce(function (n, x) { return n + (Number(x.hours) || 0); }, 0);
+    if (!hrs) { deleteRows(idList, period); return; }
+    var x0 = going[0], parts = String(x0.task || '').split(' | ');
+    var name = (parts[1] || parts[0] || 'This task') + ' for ' + x0.worker;
+    var appr = going.filter(function (x) { return entryState(x) === 'Approved'; })
+      .reduce(function (n, x) { return n + (Number(x.hours) || 0); }, 0);
+    var kept = all.length > going.length;
+    if (period) {
+      askDel('Remove this task from all weeks?',
+        name + ' has ' + fmtHours(hrs) + ' h in this period.',
+        ['The ' + fmtHours(hrs) + ' h in this period are removed with it' +
+           (appr ? ', ' + fmtHours(appr) + ' h of them already approved.' : '.')]
+          .concat(kept ? ['Finalised hours stay.'] : [])
+          .concat(['It stops coming back every week. Hours in other weeks stay as they are.',
+                   'Undo is offered for a few seconds afterwards.']),
+        'Remove', function () { deleteRows(idList, period); });
+    } else {
+      askDel('Delete this entry?',
+        name + ' has ' + fmtHours(hrs) + ' h on it.',
+        (appr ? ['It is already approved.'] : []).concat(['Undo is offered for a few seconds afterwards.']),
+        'Delete', function () { deleteRows(idList, period); });
+    }
+  });
+  function deleteRows(idList, period) {
     var ids = Object.create(null);
-    del.getAttribute('data-del').split(',').forEach(function (id) { ids[id] = true; });
-    var gone = [], period = state.mode === 'period';
+    idList.forEach(function (id) { ids[id] = true; });
+    var gone = [];
     for (var i = ENTRIES.length - 1; i >= 0; i--) {
       if (!ids[ENTRIES[i].id]) continue;
       if (period && entryState(ENTRIES[i]) === 'Finalised') continue;
@@ -5869,7 +5946,7 @@
         Shell.snackbar('Restored.');
       } }
     });
-  });
+  }
 
   /* ─── Add a task ────────────────────────────────────────────────────
      Not a dialog. Add task drops an empty row at the top of the table and
