@@ -958,7 +958,9 @@
   /* Names, not numbers, so it is wider than the hours editor. */
   .task-pop { width: 280px; }
   .tp-fld { display: block; margin-bottom: 10px; }
-  .add-pop { width: 260px; }
+  .add-pop { width: 320px; }
+  .add-pop .ap-list { max-height: 200px; }
+  .add-pop .tp-lab { display: block; margin-bottom: 4px; }
   .add-pop-title { font-size: 14px; font-weight: 600; color: var(--text-primary, #212121); margin-bottom: 12px; }
   .add-pop .cell-input { width: 100%; }
   /* Усі попапи — один низ: зліва текстова дія (Clear / Cancel), справа
@@ -1151,13 +1153,21 @@
   .dv-aw-list { max-height: 260px; overflow-y: auto; margin: 0 -8px 8px; }
   .dv-aw-t { display: flex; flex-direction: column; text-align: left; }
   .dv-aw-d { font-size: 12px; color: var(--grey-600); }
-  .lv-cols { display: grid; grid-template-columns: repeat(var(--lv-n, 3), minmax(0, 1fr)); gap: 12px; margin-bottom: 10px; }
-  .lv-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-height: 260px; overflow-y: auto; }
-  .lv-opt { display: block; width: 100%; text-align: left; padding: 6px 8px; border: 1px solid var(--grey-300); border-radius: 6px; background: var(--white); cursor: pointer; font: inherit; }
-  .lv-opt:hover { border-color: var(--grey-400); }
-  .lv-opt.on { border-color: var(--primary); background: var(--bg-blue-light); }
-  .lv-v { display: block; font-size: 13px; font-weight: 500; color: var(--text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lv-d { display: block; font-size: 12px; color: var(--grey-600); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* R47: поле на рівень, дропдаун з колонками полів (Figma «Pick a task — board»). */
+  .lv-cols { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+  .lv-col { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .lv-trig { width: 100%; min-width: 0; justify-content: space-between; }
+  .lv-tv { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lv-dd { display: none; position: absolute; top: 100%; right: 0; z-index: 10; margin-top: 4px; max-height: 280px; overflow-y: auto;
+    padding: 6px 0; border-radius: 8px; background: var(--white); border: 1px solid var(--grey-300); box-shadow: var(--shadow-dropdown); }
+  .lv-col.open .lv-dd { display: block; }
+  .lv-head, .lv-opt { display: grid; gap: 16px; padding: 6px 14px; text-align: left; }
+  .lv-head { font-size: 12px; color: var(--grey-600); }
+  .lv-opt { width: 100%; border: 0; background: none; cursor: pointer; font: inherit; }
+  .lv-opt:hover { background: var(--grey-100); }
+  .lv-opt.on { background: var(--bg-blue-light); }
+  .lv-v { font-size: 13px; font-weight: 500; color: var(--text-main); }
+  .lv-d { font-size: 13px; color: var(--grey-700); }
   .cell-pop.tried .lv-col.need .tp-lab { color: var(--error); }
   .tn-rest { margin-top: 1px; font-size: 12px; line-height: 16px; color: var(--grey-600); }
   .tn-sitex { font-weight: 400; color: inherit; }
@@ -1886,21 +1896,45 @@
     return '<b>' + Shell.esc(VALUE_LEVEL[v] || 'Task') + '</b> ' + Shell.esc(v) +
       Object.keys(info).map(function (k) { return '<br><b>' + Shell.esc(k) + '</b> ' + Shell.esc(info[k]); }).join('');
   }
-  /* R47: один рівень — звичайний dropdown; два і більше — колонки рівнів,
-     у кожному варіанті його поля. attr — атрибут кнопки варіанта. */
+  /* R47 (Тетяна, 18 грудня; Figma «Pick a task — board», як у My Timesheets):
+     одне поле на рівень; клік відкриває дропдаун, де рядок — один варіант,
+     а колонки — поля цього рівня. Клік по рядку і є вибір.
+     attr — атрибут рядка-варіанта, keep — прихований input зі значенням. */
   function lvPicker(site, chosen, attr, keep) {
     var f = SITE_FIELDS[site] || [];
     return '<div class="lv-cols">' + f.map(function (x, i) {
       var vals = chosen[i] && x.values.indexOf(chosen[i]) === -1 ? [chosen[i]].concat(x.values) : x.values;
+      var keys = [];
+      vals.forEach(function (v) { Object.keys(LEVEL_INFO[v] || {}).forEach(function (k) { if (keys.indexOf(k) === -1) keys.push(k); }); });
+      var grid = ' style="grid-template-columns: repeat(' + (keys.length + 1) + ', minmax(0, 1fr))"';
       return '<div class="lv-col' + (chosen[i] ? '' : ' need') + '"><span class="tp-lab">' + Shell.esc(x.name) + '</span>' +
         (keep ? '<input type="hidden" ' + keep + '="' + i + '" value="' + Shell.esc(chosen[i] || '') + '"' + (chosen[i] ? '' : ' class="need"') + '>' : '') +
-        vals.map(function (v) {
-          var info = LEVEL_INFO[v] || {}, d = info.Description || info.Discipline || '';
-          return '<button type="button" class="lv-opt' + (v === chosen[i] ? ' on' : '') + '" ' + attr + '="' + i + '" data-v="' + Shell.esc(v) + '">' +
-            '<span class="lv-v">' + Shell.esc(v) + '</span>' + (d ? '<span class="lv-d">' + Shell.esc(d) + '</span>' : '') + '</button>';
-        }).join('') + '</div>';
+        '<button type="button" class="dd-trigger lv-trig" data-lv-open><span class="lv-tv">' + Shell.esc(chosen[i] || 'Select\u2026') + '</span>' +
+          '<svg class="dd-caret" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
+        '<div class="lv-dd" style="min-width: ' + Math.min(640, 170 * (keys.length + 1)) + 'px">' +
+          '<div class="lv-head"' + grid + '><span>' + Shell.esc(x.name) + '</span>' + keys.map(function (k) { return '<span>' + Shell.esc(k) + '</span>'; }).join('') + '</div>' +
+          vals.map(function (v) {
+            var info = LEVEL_INFO[v] || {};
+            return '<button type="button" class="lv-opt' + (v === chosen[i] ? ' on' : '') + '" ' + attr + '="' + i + '" data-v="' + Shell.esc(v) + '"' + grid + '>' +
+              '<span class="lv-v">' + Shell.esc(v) + '</span>' + keys.map(function (k) { return '<span class="lv-d">' + Shell.esc(info[k] || '') + '</span>'; }).join('') + '</button>';
+          }).join('') + '</div></div>';
     }).join('') + '</div>';
   }
+  /* Відкрити й закрити дропдаун рівня; після вибору поле показує значення.
+     Ловимо на захопленні — попапи зупиняють клік на собі. */
+  function lvSync(root) {
+    [].forEach.call((root || document).querySelectorAll('.lv-col'), function (c) {
+      var on = c.querySelector('.lv-opt.on .lv-v'), t = c.querySelector('.lv-tv');
+      if (t) t.textContent = on ? on.textContent : 'Select\u2026';
+    });
+  }
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest && ev.target.closest('[data-lv-open]');
+    var col = t && t.closest('.lv-col');
+    [].forEach.call(document.querySelectorAll('.lv-col.open'), function (c) { if (c !== col) c.classList.remove('open'); });
+    if (col) { col.classList.toggle('open'); return; }
+    if (ev.target.closest && ev.target.closest('.lv-opt, #dv-tp-cancel')) setTimeout(function () { lvSync(); }, 0);
+  }, true);
 
   /* Each site runs its own allowances, and a claim belongs to one task
      on one day — the same thing a cell is. One per cell. */
@@ -4221,7 +4255,7 @@
          first entry in it. Without this, adding a task you have done
          before leaves nothing on screen to show for it. */
       var fresh = group.filter(function (x) { return x.isNew; })[0];
-      var isJust = group.some(function (x) { return x.id === justAdded; });
+      var isJust = group.some(function (x) { return x.id === justAdded || (justMany && justMany[x.id]); });
       var total = ds.reduce(function (n, d) {
         var h = 0;
         rowSet(group).forEach(function (x) { if (x.date === iso(d)) h += Number(hoursOf(x, iso(d))) || 0; });
@@ -4583,7 +4617,7 @@
          for the pair and not for the row it happens to sit on. */
       var mates = !e.isNew && list.filter(function (x) { return !x.isNew && keyOf(x) === keyOf(e); });
       return '<tr data-eid="' + Shell.esc(e.id) + '" class="' + (e.isNew ? 'new-row' : '') +
-          (e.id === justAdded ? ' just-added' : '') + (done && allFinal([e]) ? ' appr' : '') +
+          (e.id === justAdded || (justMany && justMany[e.id]) ? ' just-added' : '') + (done && allFinal([e]) ? ' appr' : '') +
           (!e.isNew && !done && picked[keyOf(e)] ? ' picked' : '') + '">' +
         (e.isNew ? '<td class="col-pick"></td>' : done ? closedCell([e]) : pickCellFor(mates)) +
         lead.map(function (c, i) {
@@ -6053,10 +6087,32 @@
     var html = '';
     /* Version 2: у Period супервайзер і сайт уже вибрані в шапці —
        питаємо тільки воркера. */
+    /* Тетяна, 18 грудня: кілька воркерів за раз, як Add worker у Day,
+       і таска в тому ж попапі — одна таска стає поточною кожному. */
     if (state.mode !== 'list') {
       ap.site = state.site || sitesOf(sup)[0] || '';
-      el('ap-fields').innerHTML = apSelect('worker', 'Worker', crewOf(sup), ap.worker);
-      el('ap-go').disabled = !(sup && ap.site && ap.worker);
+      ap.pick = ap.pick || Object.create(null); ap.preset = ap.preset || 'crew'; ap.q = ap.q || ''; ap.levels = ap.levels || [];
+      var pool = ap.preset === 'crew' ? crewOf(sup) : WORKERS.concat(['Ahmed, Omar', 'Jensen, Mia', 'Lopez, Carlos', 'Walker, Ben']);
+      var q = ap.q.toLowerCase();
+      var list = pool.filter(function (w, i, a) { return a.indexOf(w) === i && w !== ME && (!q || w.toLowerCase().indexOf(q) !== -1); }).sort();
+      var n = Object.keys(ap.pick).length, lv = SITE_FIELDS[ap.site] || [];
+      el('ap-fields').innerHTML =
+        '<span class="tp-lab">Workers</span>' +
+        '<div class="seg dv-aw-seg">' +
+          '<button type="button" class="seg-btn' + (ap.preset === 'crew' ? ' on active' : '') + '" data-ap-p="crew">My crew</button>' +
+          '<button type="button" class="seg-btn' + (ap.preset === 'roster' ? ' on active' : '') + '" data-ap-p="roster">Site roster</button></div>' +
+        '<div class="dd-search dv-aw-q"><input type="text" data-ap-q placeholder="Search workers" autocomplete="off" value="' + Shell.esc(ap.q) + '"></div>' +
+        '<div class="dv-aw-list ap-list">' + (list.length ? list.map(function (w) {
+          var on = !!ap.pick[w], i = workerInfo(w);
+          return '<button type="button" class="gb-row' + (on ? ' on' : '') + '" data-ap-pick="' + Shell.esc(w) + '">' +
+            '<span class="cb-box">' + (on ? TICK : '') + '</span><span class="dv-aw-t"><span>' + Shell.esc(w) + '</span>' +
+            '<span class="dv-aw-d">' + Shell.esc(i.position + ' | ' + i.roster) + '</span></span></button>';
+        }).join('') : '<div class="dd-empty">No workers match.</div>') + '</div>' +
+        apSelect('project', 'Project', PROJECTS[ap.site] || [], ap.project) +
+        lvPicker(ap.site, ap.levels, 'data-ap-lv');
+      var ready = n && ap.project && lv.every(function (x, i) { return ap.levels[i]; });
+      el('ap-go').disabled = !ready;
+      el('ap-go').textContent = n > 1 ? 'Add for ' + n + ' workers' : 'Add task';
       return;
     }
     /* Суперінтендант додає за будь-якого супервайзера; якщо не за того,
@@ -6092,10 +6148,56 @@
     if (k === 'sup') { ap.site = ''; ap.worker = ''; }
     renderAddPop();
   });
+  el('ap-fields').addEventListener('click', function (ev) {
+    if (!ap || state.mode === 'list') return;
+    var p = ev.target.closest('[data-ap-p]');
+    if (p) { ap.preset = p.getAttribute('data-ap-p'); renderAddPop(); return; }
+    var k = ev.target.closest('[data-ap-pick]');
+    if (k) {
+      var w = k.getAttribute('data-ap-pick'), sc = el('ap-fields').querySelector('.ap-list').scrollTop;
+      if (ap.pick[w]) delete ap.pick[w]; else ap.pick[w] = 1;
+      renderAddPop(); el('ap-fields').querySelector('.ap-list').scrollTop = sc; return;
+    }
+    var b = ev.target.closest('[data-ap-lv]');
+    if (b) { ap.levels[Number(b.getAttribute('data-ap-lv'))] = b.getAttribute('data-v'); renderAddPop(); }
+  });
+  el('ap-fields').addEventListener('input', function (ev) {
+    if (!ap || !ev.target.matches('[data-ap-q]')) return;
+    ap.q = ev.target.value;
+    renderAddPop();
+    var q = el('ap-fields').querySelector('[data-ap-q]'); q.focus(); q.setSelectionRange(q.value.length, q.value.length);
+  });
+  /* Period: одна таска — поточна кожному вибраному воркеру. */
+  var justMany = null;
+  function addCurrentFor(workers, site, sup, project, levels) {
+    var b = bounds(), from = iso(mondayOf(fromIso(b ? b.from : iso(TODAY))));
+    var added = [], had = [];
+    workers.forEach(function (w) {
+      var c = { id: 'c' + (++curSeq), site: site, sup: sup, worker: w, project: project,
+        task: levels.join(' | '), levels: levels.slice(), from: from };
+      if (CURRENT.some(function (x) { return curKey(x) === curKey(c); })) { had.push(w); return; }
+      CURRENT.push(c); added.push(c);
+    });
+    justMany = Object.create(null);
+    added.forEach(function (c) { justMany['cur-' + c.id] = 1; collapsed && delete collapsed[c.worker]; });
+    justAdded = added.length ? 'cur-' + added[added.length - 1].id : null;
+    render();
+    if (!added.length) { Shell.snackbar(had.length === 1 ? 'Already on ' + had[0] + '\u2019s timesheet.' : 'Already on their timesheets.'); return; }
+    var n = 0;
+    try { n = Number(localStorage.getItem(CUR_TOLD)) || 0; localStorage.setItem(CUR_TOLD, n + 1); } catch (err) {}
+    var who = added.length === 1 ? 'Task added' : 'Task added for ' + added.length + ' workers';
+    Shell.snackbar(who + (n < 3 ? '. It stays in every week until you delete it.' : '.') +
+      (had.length ? ' ' + had.length + ' already had it.' : ''), { ms: n < 3 ? 6000 : 4000 });
+  }
   el('ap-cancel').addEventListener('click', closeAddPop);
   el('ap-go').addEventListener('click', function () {
     if (!ap) return;
     var sup = state.asSup ? ap.sup : MY_SUP_();
+    if (state.mode !== 'list') {
+      var x = ap; closeAddPop();
+      addCurrentFor(Object.keys(x.pick), x.site, state.asSup || sup, x.project, x.levels);
+      return;
+    }
     var seed = { worker: ap.worker, site: ap.site, sup: sup };
     closeAddPop();
     if (state.asSup && sup !== state.asSup) {
@@ -6204,8 +6306,7 @@
   function renderTaskPop() {
     var r = tpRow();
     if (!r) return;
-    var nLv = (SITE_FIELDS[r.site] || []).length, cols = nLv > 1;
-    tpop.classList.toggle('wide', cols);
+    var nLv = (SITE_FIELDS[r.site] || []).length, cols = nLv > 0;
     var html = tpFields(r).filter(function (f) { return !(cols && f.k.indexOf('lvl') === 0); }).map(function (f) {
       var lvl = f.k.indexOf('lvl') === 0;
       var vals = lvl ? f.values : optsFor(r, f.k).map(function (o) { return o.v; });
@@ -7113,8 +7214,8 @@
     var list = dvAwList(), n = Object.keys(dvAw.pick).length;
     el('dv-tp-fields').innerHTML =
       '<div class="seg dv-aw-seg">' +
-        '<button type="button" class="seg-btn' + (dvAw.preset === 'crew' ? ' on' : '') + '" data-dv-awp="crew">My crew</button>' +
-        '<button type="button" class="seg-btn' + (dvAw.preset === 'roster' ? ' on' : '') + '" data-dv-awp="roster">Site roster</button></div>' +
+        '<button type="button" class="seg-btn' + (dvAw.preset === 'crew' ? ' on active' : '') + '" data-dv-awp="crew">My crew</button>' +
+        '<button type="button" class="seg-btn' + (dvAw.preset === 'roster' ? ' on active' : '') + '" data-dv-awp="roster">Site roster</button></div>' +
       '<div class="dd-search dv-aw-q"><input type="text" data-dv-awq placeholder="Search workers" autocomplete="off" value="' + Shell.esc(dvAw.q) + '"></div>' +
       '<div class="dv-aw-list">' + (list.length ? list.map(function (w) {
         var on = !!dvAw.pick[w], i = workerInfo(w);
@@ -7159,7 +7260,7 @@
     var html = (mine.length > 1 && !editTask
       ? '<label class="tp-fld"><span class="tp-lab">Site</span><select class="cell-input" data-dv-sitepick>' +
         mine.map(function (x) { return '<option' + (x === dv.site ? ' selected' : '') + '>' + Shell.esc(x) + '</option>'; }).join('') +
-        '</select></label>' : '') + (f.length > 1 ? lvPicker(dv.site, cur, 'data-dv-lvb', 'data-dv-lv') : f.map(function (x, i) {
+        '</select></label>' : '') + (f.length > 0 ? lvPicker(dv.site, cur, 'data-dv-lvb', 'data-dv-lv') : f.map(function (x, i) {
       var vals = cur[i] && x.values.indexOf(cur[i]) === -1 ? [cur[i]].concat(x.values) : x.values;
       return '<label class="tp-fld"><span class="tp-lab">' + Shell.esc(x.name) + '</span><select class="cell-input' + (cur[i] ? '' : ' need') + '" data-dv-lv="' + i + '">' +
         '<option value="">Select…</option>' + vals.map(function (v) { return '<option' + (v === cur[i] ? ' selected' : '') + '>' + Shell.esc(v) + '</option>'; }).join('') +
@@ -7174,12 +7275,12 @@
       '<textarea class="cell-input dv-cmt-in" rows="2" data-dv-cmt placeholder="Seen by everyone on this task today">' +
       Shell.esc(dv.cmt[dvKey() + '|' + editTask] || '') + '</textarea></label>';
     el('dv-tp-fields').innerHTML = html;
-    dvTp.classList.toggle('wide', f.length > 1);
+    dvTp.classList.remove('wide');
     var lc = dvTp.querySelector('.lv-cols'); if (lc) lc.style.setProperty('--lv-n', f.length);
     dvTp.classList.add('open');
     /* Під тим, з чого відкрили, як попап таски в основних таблицях. */
     dvPlace(dvTp, anchor);
-    var s0 = dvTp.querySelector('select, .lv-opt'); if (s0) s0.focus();
+    var s0 = dvTp.querySelector('select, .lv-trig'); if (s0) s0.focus();
   }
   el('dv-tp-fields').addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-dv-lvb]');
@@ -7189,6 +7290,7 @@
     inp.value = b.getAttribute('data-v');
     inp.classList.remove('need'); col.classList.remove('need');
     [].forEach.call(col.querySelectorAll('.lv-opt'), function (x) { x.classList.toggle('on', x === b); });
+    col.classList.remove('open');
   });
   function dvTpClose() { dvTp.classList.remove('open', 'tried'); dvAddingW = false; el('dv-tp-done').textContent = 'Done'; }
   /* Нова колонка чи рядок може опинитися за краєм — прокрутити до неї. */
