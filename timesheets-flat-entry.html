@@ -1446,10 +1446,6 @@
                saved as they change. What is left in the header is whether
                that worked, and the one thing the table cannot do in place
                — start a task that is not on it yet. -->
-          <button class="btn-primary" type="button" id="btn-new-task">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 3.5v9M3.5 8h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-            <span id="new-task-label">Add task</span>
-          </button>
         </div>
       </div>
 
@@ -1530,6 +1526,13 @@
             <button hidden type="button" id="flt-clear" aria-label="Clear filters"></button>
             <div class="gb-panel" id="flt-panel"></div>
           </div>
+          <!-- Тетяна, 18 грудня: Add task — у тулбарі, під перемикачем Period | Day.
+               Кнопка, що поводиться по-різному на різних вкладках, має стояти
+               під ними, а не над ними. Period: воркер і таска; Day: таска-колонка. -->
+          <button class="btn-primary" type="button" id="btn-new-task">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 3.5v9M3.5 8h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <span id="new-task-label">Add task</span>
+          </button>
         </div>
       </div>
 
@@ -4515,10 +4518,8 @@
       out = '<span class="row-acts">' + (e.cur ? '' : '<button class="row-act" type="button" data-dup="' + e.id +
         '" aria-label="Duplicate this row" data-tip="Duplicate this row"' + off + '>' + ICO_DUP + '</button>') +
         delBtn(group || [e], off) + '</span>';
-    } else if (state.editing && addKey != null && canAddUnder(addKey)) {
-      out = '<button class="row-act" type="button" data-addhere="' + Shell.esc(addKey) +
-        '" aria-label="Add a task here" data-tip="Add a task here"' + off + '>' + ICO_PLUS + '</button>';
     }
+    /* Тетяна, 18 грудня: «+» у рядку воркера прибрано — додають через Add task у тулбарі. */
     return '<td class="col-act">' + out + '</td>';
   }
 
@@ -6779,9 +6780,8 @@
     h += '<tr class="dv-addw"><td class="fz p"></td><td class="fz w"><button type="button" class="btn-text" data-dv-addw>' +
       '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Add worker</button></td>' +
       '<td class="fz d"></td><td colspan="' + cols.length + '"></td></tr>';
-    h += '</tbody></table>' +
-      '<button type="button" class="dv-addcol" data-dv-add data-tip="Add task"><span class="ic">' +
-      '<svg width="18" height="18" viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></button></div></div>';
+    /* Тетяна, 18 грудня: колонки з «+» немає — таску додає Add task у тулбарі. */
+    h += '</tbody></table></div></div>';
     /* Правка не скидає скрол: таблиця лишається там, де її гортали. */
     var was = el('dv-card'), sx = was ? was.scrollLeft : 0, sy = was ? was.scrollTop : 0;
     el('dv-body').innerHTML = h;
