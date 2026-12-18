@@ -1140,7 +1140,8 @@
   .dv-wk { border: none; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
   .dv-wk:hover { color: var(--primary); text-decoration: underline; }
   .dv-wt { display: block; font-size: 12px; color: var(--grey-600); }
-  .dv-cmt { position: absolute; top: 4px; right: 6px; color: var(--grey-600); display: flex; }
+  .dv-totrow { display: flex; align-items: center; gap: 6px; }
+  .dv-cmt { color: var(--grey-600); display: flex; }
   .dv-th { position: relative; }
   .dv-cmt-in { width: 100%; resize: vertical; min-height: 52px; padding: 6px 8px; font: inherit; font-size: 13px; }
   .wk-pop { width: 300px; }
@@ -4553,8 +4554,11 @@
       out = '<span class="row-acts">' + (e.cur ? '' : '<button class="row-act" type="button" data-dup="' + e.id +
         '" aria-label="Duplicate this row" data-tip="Duplicate this row"' + off + '>' + ICO_DUP + '</button>') +
         delBtn(group || [e], off) + '</span>';
+    } else if (state.editing && addKey != null && canAddUnder(addKey)) {
+      /* Тетяна, 18 грудня: «+» у рядку воркера повернули — таска саме цьому воркеру. */
+      out = '<button class="row-act" type="button" data-addhere="' + Shell.esc(addKey) +
+        '" aria-label="Add a task here" data-tip="Add a task here"' + off + '>' + ICO_PLUS + '</button>';
     }
-    /* Тетяна, 18 грудня: «+» у рядку воркера прибрано — додають через Add task у тулбарі. */
     return '<td class="col-act">' + out + '</td>';
   }
 
@@ -6797,8 +6801,10 @@
       if (c.k === 'task') {
         var sum = hrsOf(own.filter(function (e) { return e.task === c.task; }));
         var cmt = dv.cmt[dvKey() + '|' + c.task];
-        var inner = taskName(c.task) + siteLine(c.task) + tot(sum ? fmtHours(sum) : 0, ' h') +
-          (cmt ? '<span class="dv-cmt" data-tip="' + Shell.esc(cmt) + '">' + ICO_CMT + '</span>' : '');
+        /* Тетяна, 18 грудня: іконка коментаря — поруч із годинами, щоб не налазила на назву. */
+        var inner = taskName(c.task) + siteLine(c.task) +
+          '<span class="dv-totrow">' + tot(sum ? fmtHours(sum) : 0, ' h') +
+          (cmt ? '<span class="dv-cmt" data-tip="' + Shell.esc(cmt) + '">' + ICO_CMT + '</span>' : '') + '</span>';
         /* R52 (Стейн, 17 грудня): таску в Day можна змінити, поки в колонці
            немає закритих годин; закрита — із замком. */
         var shut = dvOwnAll().some(function (e) { return e.task === c.task && isLocked(e); });

@@ -557,17 +557,6 @@
      answers come back as comments or in the call, not typed in here. */
   var QUESTIONS = [
     {
-      screen: 'My Timesheets',
-      q: 'A worker sees whether a day is locked, not which status locked it \u2014 is that right?',
-      why: 'Draft, Submitted, Revised and Finalised are the supervisor\u2019s words for what they ' +
-           'are doing to a timesheet. The worker is not the one doing it, and on their own week the ' +
-           'only thing any of it changes is whether a day will still take hours. Four marks to tell ' +
-           'apart at 13px, to say one thing the worker can act on.',
-      now: 'A padlock on the day, and the cells under it are read-only, worded as handed in. Which ' +
-           'status shut it is not named anywhere on this screen. The statuses themselves are still ' +
-           'on Supervisor Timesheets, where someone is acting on them.'
-    },
-    {
       screen: 'Leave Requests',
       q: 'What happens to the shift when leave is approved?',
       why: 'The calendar says the person is rostered on every day they are asking off, and then ' +
@@ -605,14 +594,6 @@
            'they are the third scaffolder asking for the same week. It has not been asked for, ' +
            'and it is a second calendar on a dialog that already has one.',
       now: 'Not shown. The roster in the request answers only what this one worker is on.'
-    },
-    {
-      screen: 'Supervisor Timesheets',
-      q: 'Should allowance lines show in the Period view?',
-      why: 'Period is a day-by-day grid of hours. An allowance is claimed on a line of its own ' +
-           'and carries no hours, so including it adds a row of zeroes across the whole week for ' +
-           'every allowance claimed.',
-      now: 'They are left out. Allowances are read on the Timesheets tab, where the Allowance column lives.'
     }
   ];
 
@@ -622,7 +603,8 @@
     '<circle cx="12" cy="17" r="1" fill="currentColor"/></svg>';
 
   function renderQuestions() {
-    if (!QUESTIONS.length || document.getElementById('q-fab')) return;
+    /* Де є «For Stijn», старий список не показуємо: один бабл на екран. */
+    if (!QUESTIONS.length || document.getElementById('q-fab') || document.body.hasAttribute('data-stijn')) return;
 
     var fab = document.createElement('button');
     fab.id = 'q-fab';
@@ -690,7 +672,9 @@
     { kind: 'Question', q: 'Which statuses stay in the flat model?' },
     { kind: 'Question', q: 'What replaces the comment on worker + day, without a timesheet?' },
     { kind: 'Question', q: 'A late allowance after Finalised goes in as a new line. OK?' },
-    { kind: 'Question', q: 'How does payroll use timesheets today: this screen, or only the Excel export?' }
+    { kind: 'Question', q: 'How does payroll use timesheets today: this screen, or only the Excel export?' },
+    { kind: 'Question', q: 'A worker sees that a day is locked, not which status locked it. OK?',
+      why: 'On My Timesheets a padlock says the day is handed in. The status names stay on Supervisor Timesheets.' }
   ];
   var ICO_FLAG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
     '<path d="M5 21V4M5 4h11l-2 4 2 4H5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
