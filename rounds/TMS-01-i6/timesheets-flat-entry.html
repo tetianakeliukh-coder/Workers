@@ -1407,6 +1407,18 @@
   .btn-danger { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 16px; border-radius: 8px; border: none;
     background: var(--error); color: var(--white); cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 500; line-height: 18px; }
   .btn-danger:hover { background: #8a0a19; }
+  /* Тетяна, 18 грудня: перенесення тасок — помітна плашка над таблицею,
+     не снекбар (Стейн на дзвінку: це треба добре пояснити). Вигляд —
+     нотатка .add-hint з My Timesheets. */
+  .carry-hint { display: flex; align-items: center; gap: 10px; margin: 0 0 12px;
+    padding: 10px 8px 10px 14px; border-radius: 8px; background: var(--grey-100);
+    border: 1px solid var(--grey-350, var(--grey-300)); color: var(--text-main); font-size: 14px; line-height: 20px; }
+  .carry-hint[hidden] { display: none; }
+  .carry-hint > svg { flex-shrink: 0; color: var(--primary); }
+  .carry-hint b { font-weight: 600; }
+  .carry-hint .x { width: 28px; height: 28px; flex-shrink: 0; margin-left: auto; border: none; border-radius: 6px;
+    background: none; cursor: pointer; color: var(--grey-600); display: flex; align-items: center; justify-content: center; }
+  .carry-hint .x:hover { background: var(--grey-200); color: var(--text-main); }
 </style>
 </head>
 <body data-module="timesheets" data-stijn>
@@ -1577,6 +1589,7 @@
       <!-- D11 (Тетяна, 16 грудня): в Entries вкладки за статусом замість
            фільтра статусу. Супервайзер починає з Open & Submitted,
            payroll — з Approved. -->
+      <div class="carry-hint" id="carry-hint" role="note" hidden><svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 019.4-3.9M13.5 8a5.5 5.5 0 01-9.4 3.9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M12.2 1.8v2.6H9.6M3.8 14.2v-2.6h2.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Tasks carry over to every week,</b> so nobody adds them again. Delete a task in Period when it’s done. Hours already entered stay.</span><button class="x" type="button" id="carry-x" aria-label="Got it" data-tip="Got it"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></div>
       <div class="st-tabs" id="st-tabs" role="tablist" hidden></div>
       <div class="table-card" id="table-card">
         <div class="table-scroll">
@@ -4575,6 +4588,7 @@
   }
 
   function render() {
+    if (typeof tellCarry === 'function') tellCarry(view !== 'list' && curStubs().length > 0);
     /* Зняли всі галочки в review — підписувати нічого, повертаємось у
        звичайний вигляд, а не лишаємо порожню таблицю (Тетяна, 15 грудня).
        Так само для Clear, галочки в шапці й групі, і окремого рядка. */
@@ -5376,19 +5390,21 @@
     unpinAll();
     if (view === 'day') dv.date = dvDefaultDate();
     render();
-    tellCarry(view !== 'list' && curStubs().length > 0);
   }
-  /* Тетяна, 18 грудня: пояснити перенесення не один раз, а коли
-     відкриваєш тиждень, де є таски без годин, — перші 3 рази. */
-  var CARRY_TOLD = 'opms-carry-told';
+  /* Плашка видна, поки на відкритому тижні є таски без годин, які
+     перейшли самі, — доки людина не закриє її хрестиком. */
+  var CARRY_OFF = 'opms-carry-hint-off';
   function tellCarry(has) {
-    if (!has) return;
-    var n = 0;
-    try { n = Number(localStorage.getItem(CARRY_TOLD)) || 0; } catch (err) {}
-    if (n >= 3) return;
-    try { localStorage.setItem(CARRY_TOLD, n + 1); } catch (err) {}
-    Shell.snackbar('Tasks carry over to every week. Delete the ones that are done.', { ms: 7000 });
+    var off = false;
+    try { off = localStorage.getItem(CARRY_OFF) === '1'; } catch (err) {}
+    var b = document.getElementById('carry-hint');
+    if (b) b.hidden = off || !has;
   }
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || !e.target.closest('#carry-x')) return;
+    try { localStorage.setItem(CARRY_OFF, '1'); } catch (err) {}
+    document.getElementById('carry-hint').hidden = true;
+  });
 
   function pickDay(k) {
     if (!cpick.from || cpick.to || k < cpick.from) { cpick = { from: k, to: null }; hoverIso = null; renderCal(); return; }
@@ -7414,8 +7430,6 @@
     dvShowJust();
   });
 
-  /* Перший вхід — та сама підказка про перенесення. */
-  setTimeout(function () { tellCarry(view !== 'list' && curStubs().length > 0); }, 900);
 
 })();
 </script>
