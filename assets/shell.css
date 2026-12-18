@@ -617,6 +617,10 @@ body.col-resizing .col-rs::after { opacity: 1; background: var(--primary); width
 .q-now b { color: var(--text-main); font-weight: 500; }
 
 body.shell-mobile .q-fab { bottom: 20px; right: 20px; }
+/* For Stijn — above the open-questions bubble. */
+.q-fab.stijn-fab { bottom: 120px; }
+.q-where.is-block { color: var(--error); }
+body.shell-mobile .q-fab.stijn-fab { bottom: 70px; }
 
 /* ─── Structure switch ─────────────────────────────────────────────────
    A prototype device: the same screens, organised two ways, so the two

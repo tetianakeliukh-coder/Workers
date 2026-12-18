@@ -673,6 +673,63 @@
     });
   }
 
+  /* ─── For Stijn ──────────────────────────────────────────────────────
+     Blockers and questions for the client, short enough to read on a call.
+     Only on screens that ask for it: <body data-stijn>. Same list everywhere;
+     source of truth is registry/tasks.py and task-creation-spec.md. */
+  var STIJN = [
+    { kind: 'Blocker', q: 'Carried-over tasks don\u2019t work in Day.',
+      why: 'Tasks carry over every week, so Period fills with empty rows. In Day the same tasks are empty columns, and you can\u2019t tell whose they are. Both tabs show the same data, so we can\u2019t hide them in one.',
+      ask: 'Keep carry-over as is, or drop a task after a few weeks with no hours?' },
+    { kind: 'Question', q: 'A current task shows from the week it was added, not in past weeks. OK?',
+      why: 'Otherwise every old week fills with empty rows.' },
+    { kind: 'Question', q: 'Which task data exists, and is Project set by the Work Order?',
+      why: 'Decides which fields Add task asks for.' },
+    { kind: 'Question', q: 'Editing an Approved line sends it back to Submitted. OK?',
+      why: 'It then needs approving again.' },
+    { kind: 'Question', q: 'Which statuses stay in the flat model?' },
+    { kind: 'Question', q: 'What replaces the comment on worker + day, without a timesheet?' },
+    { kind: 'Question', q: 'A late allowance after Finalised goes in as a new line. OK?' },
+    { kind: 'Question', q: 'How does payroll use timesheets today: this screen, or only the Excel export?' }
+  ];
+  var ICO_FLAG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+    '<path d="M5 21V4M5 4h11l-2 4 2 4H5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function renderStijn() {
+    if (!document.body.hasAttribute('data-stijn') || document.getElementById('stijn-fab')) return;
+    var blockers = STIJN.filter(function (x) { return x.kind === 'Blocker'; }).length;
+    var fab = document.createElement('button');
+    fab.id = 'stijn-fab'; fab.className = 'q-fab stijn-fab'; fab.type = 'button';
+    fab.setAttribute('aria-label', 'For Stijn: blockers and questions');
+    fab.setAttribute('data-tip', 'For Stijn');
+    fab.innerHTML = ICO_FLAG + '<span class="q-count">' + STIJN.length + '</span>';
+    var back = document.createElement('div');
+    back.className = 'modal-backdrop'; back.id = 'stijn-modal';
+    back.setAttribute('role', 'dialog'); back.setAttribute('aria-modal', 'true');
+    back.innerHTML =
+      '<div class="modal modal-md q-modal">' +
+        '<div class="modal-header"><div class="modal-heading">' +
+          '<span class="modal-title">For Stijn</span>' +
+          '<span class="modal-meta"><span class="meta-item">' + blockers + ' blocker' + (blockers === 1 ? '' : 's') +
+            ' | ' + (STIJN.length - blockers) + ' questions</span></span>' +
+        '</div><button class="modal-close" type="button" data-close aria-label="Close">' +
+          '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
+        '</button></div>' +
+        '<div class="modal-body q-body">' + STIJN.map(function (x, i) {
+          return '<div class="q-item">' +
+            '<div class="q-top"><span class="q-n">' + (i + 1) + '</span><span class="q-q">' + esc(x.q) + '</span></div>' +
+            '<span class="q-where' + (x.kind === 'Blocker' ? ' is-block' : '') + '">' + x.kind + '</span>' +
+            (x.why ? '<p class="q-why">' + esc(x.why) + '</p>' : '') +
+            (x.ask ? '<p class="q-now"><b>Ask:</b> ' + esc(x.ask) + '</p>' : '') +
+          '</div>';
+        }).join('') + '</div></div>';
+    document.body.appendChild(fab); document.body.appendChild(back);
+    fab.addEventListener('click', function () { back.classList.add('open'); });
+    back.addEventListener('click', function (e) {
+      if (e.target === back || e.target.closest('[data-close]')) back.classList.remove('open');
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') back.classList.remove('open'); });
+  }
+
   /* The structure switch itself: moves between the two and lands on the
      matching screen, since the screens differ between them. */
   function renderStructureSwitch() {
@@ -713,6 +770,7 @@
     initDropdowns(document);
     initTips(document);
     renderQuestions();
+    renderStijn();
     renderStructureSwitch();
     initProtoDock();
   }
