@@ -1134,6 +1134,23 @@
   .tn-code { font-weight: 600; color: var(--text-main); line-height: 18px; }
   /* R47: вибір таски за рівнями — колонки, у кожному варіанті його поля. */
   .task-pop.wide { width: 640px; }
+  /* R48–R51: Day — воркер, коментар, Add worker. */
+  .dv-wk { border: none; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+  .dv-wk:hover { color: var(--primary); text-decoration: underline; }
+  .dv-wt { display: block; font-size: 12px; color: var(--grey-600); }
+  .dv-cmt { position: absolute; top: 4px; right: 6px; color: var(--grey-600); display: flex; }
+  .dv-th { position: relative; }
+  .dv-cmt-in { width: 100%; resize: vertical; min-height: 52px; padding: 6px 8px; font: inherit; font-size: 13px; }
+  .wk-pop { width: 300px; }
+  .wk-name { font-weight: 600; margin-bottom: 8px; }
+  .wk-row { display: flex; flex-direction: column; margin-bottom: 8px; font-size: 13px; }
+  .wk-row .tp-lab { margin-bottom: 2px; }
+  .dv-aw-seg { display: flex; margin-bottom: 8px; }
+  .dv-aw-seg .seg-btn { flex: 1; }
+  .dv-aw-q { padding: 0 0 6px; }
+  .dv-aw-list { max-height: 260px; overflow-y: auto; margin: 0 -8px 8px; }
+  .dv-aw-t { display: flex; flex-direction: column; text-align: left; }
+  .dv-aw-d { font-size: 12px; color: var(--grey-600); }
   .lv-cols { display: grid; grid-template-columns: repeat(var(--lv-n, 3), minmax(0, 1fr)); gap: 12px; margin-bottom: 10px; }
   .lv-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-height: 260px; overflow-y: auto; }
   .lv-opt { display: block; width: 100%; text-align: left; padding: 6px 8px; border: 1px solid var(--grey-300); border-radius: 6px; background: var(--white); cursor: pointer; font: inherit; }
@@ -1696,6 +1713,13 @@
   <div class="cp-foot">
     <button class="btn-text" type="button" id="dv-tp-cancel">Clear</button>
     <button class="btn-primary" type="button" id="dv-tp-done">Done</button>
+  </div>
+</div>
+
+<div class="cell-pop wk-pop" id="dv-wk" role="dialog" aria-label="Worker details">
+  <div id="dv-wk-b"></div>
+  <div class="cp-foot">
+    <button class="btn-primary" type="button" id="dv-wk-done">Done</button>
   </div>
 </div>
 
@@ -6347,6 +6371,30 @@
      окремою колонкою поруч зі своєю таскою. */
   var dv = { open: false, date: '', site: '', all: false, mode: 'cell', review: false, sel: Object.create(null), extra: Object.create(null), extraW: Object.create(null), seq: 0 };
   var DV_SEP = '\u0001';
+  /* R48–R51 (Стейн, 17 грудня): те, що було в старому Day view. Поля
+     воркера, тип роботи на день, коментар до таски, sign-on. */
+  var POSITIONS = ['Rigger', 'Welder', 'Fitter', 'Electrician', 'Deck hand', 'Crane operator', 'Scaffolder'];
+  var WORK_TYPES = ['Day shift', 'Night shift', 'Travel', 'Standby', 'Training'];
+  function hashOf(t) { var n = 0; for (var i = 0; i < t.length; i++) n = (n * 31 + t.charCodeAt(i)) % 100003; return n; }
+  function workerInfo(w) {
+    var n = hashOf(w);
+    return { position: POSITIONS[n % POSITIONS.length], rr: 'RR-' + (1040 + n % 60), roster: n % 2 ? '14/14' : '21/7',
+      crew: (crewOf(MY_SUP_()).indexOf(w) !== -1 ? MY_SUP_() : 'Site roster') };
+  }
+  dv.wtype = Object.create(null);   // date|worker -> тип роботи на цей день
+  dv.cmt = Object.create(null);     // date|site|task -> коментар
+  function dvWType(w) { return dv.wtype[dv.date + '|' + w] || 'Day shift'; }
+  /* Sign-on з воріт (R50): у більшості збігається з годинами; у кожного
+     п'ятого воркера-дня — на 1,5 год більше. */
+  function signOn(w, d) {
+    var booked = dayHoursAll(w, d);
+    if (!booked || d > iso(TODAY)) return null;
+    var extra = hashOf(w + d) % 5 === 0 ? 1.5 : 0, h = booked + extra;
+    var off = 6 * 60 + Math.round(h * 60) + 30;
+    return { h: h, booked: booked, on: '06:00', off: pad2(Math.floor(off / 60) % 24) + ':' + pad2(off % 60),
+      odd: Math.abs(h - booked) >= 0.5 };
+  }
+  var ICO_CMT = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3.5h10a1 1 0 011 1v5.5a1 1 0 01-1 1H7l-3 2.5V11H3a1 1 0 01-1-1V4.5a1 1 0 011-1z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>';
 
   function dvSites(d) {
     /* Сайт, де цього дня найбільше людей, — першим. */
@@ -6564,7 +6612,9 @@
     cols.forEach(function (c) {
       if (c.k === 'task') {
         var sum = hrsOf(own.filter(function (e) { return e.task === c.task; }));
-        var inner = taskName(c.task) + siteLine(c.task) + tot(sum ? fmtHours(sum) : 0, ' h');
+        var cmt = dv.cmt[dvKey() + '|' + c.task];
+        var inner = taskName(c.task) + siteLine(c.task) + tot(sum ? fmtHours(sum) : 0, ' h') +
+          (cmt ? '<span class="dv-cmt" data-tip="' + Shell.esc(cmt) + '">' + ICO_CMT + '</span>' : '');
         /* R52 (Стейн, 17 грудня): таску в Day можна змінити, поки в колонці
            немає закритих годин; закрита — із замком. */
         var shut = dvOwnAll().some(function (e) { return e.task === c.task && isLocked(e); });
@@ -6594,10 +6644,11 @@
       var mine = own.filter(function (e) { return e.worker === w; });
       var pick = dvPickable(mine);
       var day = hrsOf(mine);
-      var L = dayLoad(w, dv.date), noted = L.flag && L.mine;
+      var L = dayLoad(w, dv.date), so = signOn(w, dv.date), noted = (L.flag && L.mine) || (so && so.odd && L.mine);
       h += '<tr class="' + (dv.sel[w] ? 'selected' : '') + (noted ? ' has-note' : '') + (just.w === w ? ' dv-just' : '') + '">' +
         '<td class="fz p">' + (pick.length ? chkHtml(dv.sel[w] ? 'all' : 'none', 'data-dv-pick="' + Shell.esc(w) + '"') : '<span class="chk disabled" data-tip="' + (mine.length ? 'All approved' : 'Nothing to approve yet') + '"></span>') + '</td>' +
-        '<td class="fz w">' + Shell.esc(w) + '</td>' +
+        '<td class="fz w"><button type="button" class="dv-wk" data-dv-wk="' + Shell.esc(w) + '" data-tip="Worker details">' + Shell.esc(w) + '</button>' +
+          (dvWType(w) !== 'Day shift' ? '<span class="dv-wt">' + Shell.esc(dvWType(w)) + '</span>' : '') + '</td>' +
         '<td class="fz d">' + fmtHours(day) + '</td>';
       cols.forEach(function (c) {
         if (c.k === 'task') {
@@ -6635,7 +6686,13 @@
       });
       h += '</tr>';
       /* Pay attention — під воркером, як у Period (Тетяна, 16 грудня). */
-      if (noted) h += sumRowHtml(span, fmtHours(L.t) + ' h on ' + WD_SHORT(dv.date) + L.where);
+      if (noted) {
+        var bits = [];
+        if (L.flag) bits.push(fmtHours(L.t) + ' h on ' + WD_SHORT(dv.date) + L.where);
+        if (so && so.odd) bits.push('signed on ' + fmtHours(so.h) + ' h, booked ' + fmtHours(so.booked) + ' h');
+        var tx = bits.join(' | ');
+        h += sumRowHtml(span, tx.charAt(0).toUpperCase() + tx.slice(1));
+      }
     });
     /* Додати воркера — як у їхньому поточному Day view. */
     h += '<tr class="dv-addw"><td class="fz p"></td><td class="fz w"><button type="button" class="btn-text" data-dv-addw>' +
@@ -6812,6 +6869,8 @@
     if (state.payroll) { ev.stopPropagation(); return; }
     var add = t.closest('[data-dv-add]');
     if (add) { ev.stopPropagation(); if (popKey) commitCell(); dvTpOpen(add); return; }
+    var wk = t.closest('[data-dv-wk]');
+    if (wk) { ev.stopPropagation(); if (popKey) commitCell(); dvWkOpen(wk); return; }
     var aw = t.closest('[data-dv-addw]');
     if (aw) { ev.stopPropagation(); if (popKey) commitCell(); dvTpOpen(aw, null, true); return; }
     var ed = t.closest('[data-dv-edit]');
@@ -6852,6 +6911,34 @@
       dvPlace(el('cell-pop'), cb);
     }
   });
+  /* R48: клік на воркера — його поля. Тип роботи міняється на цей день,
+     решта лише для читання. Там же sign-on (R50): чому позначка. */
+  var dvWk = el('dv-wk'), dvWkW = null;
+  function dvWkOpen(anchor) {
+    var w = anchor.getAttribute('data-dv-wk'), i = workerInfo(w), so = signOn(w, dv.date);
+    dvWkW = w;
+    var row = function (k, v) { return '<div class="wk-row"><span class="tp-lab">' + k + '</span><span>' + Shell.esc(v) + '</span></div>'; };
+    el('dv-wk-b').innerHTML = '<div class="wk-name">' + Shell.esc(w) + '</div>' +
+      row('Position', i.position) + row('Resource request', i.rr) + row('Roster', i.roster) + row('Crew', i.crew) +
+      (so ? row('Sign-on ' + fmtDay(fromIso(dv.date)), so.on + ' \u2013 ' + so.off + ' (' + fmtHours(so.h) + ' h), booked ' + fmtHours(so.booked) + ' h') : '') +
+      '<label class="tp-fld wk-wt"><span class="tp-lab">Work type on ' + Shell.esc(fmtDay(fromIso(dv.date))) + '</span><select class="cell-input" data-dv-wt' +
+      (dv.payroll || state.payroll ? ' disabled' : '') + '>' +
+      WORK_TYPES.map(function (x) { return '<option' + (x === dvWType(w) ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>';
+    dvWk.classList.add('open');
+    dvPlace(dvWk, anchor);
+  }
+  function dvWkClose() { dvWk.classList.remove('open'); dvWkW = null; }
+  dvWk.addEventListener('click', function (e) { e.stopPropagation(); });
+  el('dv-wk-done').addEventListener('click', function () {
+    var s = dvWk.querySelector('[data-dv-wt]');
+    if (s && dvWkW && s.value !== dvWType(dvWkW)) {
+      dv.wtype[dv.date + '|' + dvWkW] = s.value;
+      Shell.snackbar(dvWkW + ': ' + s.value + ' on ' + fmtDay(fromIso(dv.date)) + '.');
+    }
+    dvWkClose();
+    dvRender();
+  });
+  document.addEventListener('click', function () { if (dvWk.classList.contains('open')) dvWkClose(); });
   function dvStub(worker, task, hours, alw) {
     return {
       id: 'dv' + (++dv.seq), date: dv.date, site: dvSiteOf(task), sup: MY_SUP_(), worker: worker,
@@ -6933,19 +7020,54 @@
      варіанті «Columns» можна одразу вибрати allowance — тоді це колонка
      allowance поруч із таскою. */
   var dvTp = el('dv-tp');
-  var dvEditing = null, dvAddingW = false;
+  var dvEditing = null, dvAddingW = false, dvAw = null;
+  function dvAwList() {
+    var have = dvOwn().map(function (e) { return e.worker; }).concat(dvExtraW(), dvCur().map(function (c) { return c.worker; }));
+    /* Ростер сайту ширший за бригаду: там і ті, хто ще не мав годин. */
+    var pool = dvAw.preset === 'crew' ? crewOf(MY_SUP_()) : WORKERS.concat(['Ahmed, Omar', 'Jensen, Mia', 'Lopez, Carlos', 'Walker, Ben']);
+    var q = dvAw.q.toLowerCase();
+    return pool.filter(function (w, i, a) { return a.indexOf(w) === i && have.indexOf(w) === -1 && (!q || w.toLowerCase().indexOf(q) !== -1); }).sort();
+  }
+  function dvAwRender() {
+    var list = dvAwList(), n = Object.keys(dvAw.pick).length;
+    el('dv-tp-fields').innerHTML =
+      '<div class="seg dv-aw-seg">' +
+        '<button type="button" class="seg-btn' + (dvAw.preset === 'crew' ? ' on' : '') + '" data-dv-awp="crew">My crew</button>' +
+        '<button type="button" class="seg-btn' + (dvAw.preset === 'roster' ? ' on' : '') + '" data-dv-awp="roster">Site roster</button></div>' +
+      '<div class="dd-search dv-aw-q"><input type="text" data-dv-awq placeholder="Search workers" autocomplete="off" value="' + Shell.esc(dvAw.q) + '"></div>' +
+      '<div class="dv-aw-list">' + (list.length ? list.map(function (w) {
+        var on = !!dvAw.pick[w], i = workerInfo(w);
+        return '<button type="button" class="gb-row' + (on ? ' on' : '') + '" data-dv-awpick="' + Shell.esc(w) + '">' +
+          '<span class="cb-box">' + (on ? TICK : '') + '</span><span class="dv-aw-t"><span>' + Shell.esc(w) + '</span>' +
+          '<span class="dv-aw-d">' + Shell.esc(i.position + ' | ' + i.roster + ' | ' + i.rr) + '</span></span></button>';
+      }).join('') : '<div class="dd-empty">Everyone here is already on the day.</div>') + '</div>';
+    el('dv-tp-done').textContent = n ? 'Add ' + n + ' worker' + (n === 1 ? '' : 's') : 'Add';
+  }
+  el('dv-tp-fields').addEventListener('click', function (ev) {
+    if (!dvAddingW) return;
+    var p = ev.target.closest('[data-dv-awp]');
+    if (p) { dvAw.preset = p.getAttribute('data-dv-awp'); dvAwRender(); return; }
+    var k = ev.target.closest('[data-dv-awpick]');
+    if (k) { var w = k.getAttribute('data-dv-awpick'); if (dvAw.pick[w]) delete dvAw.pick[w]; else dvAw.pick[w] = 1; dvAwRender(); }
+  });
+  el('dv-tp-fields').addEventListener('input', function (ev) {
+    if (!dvAddingW || !ev.target.matches('[data-dv-awq]')) return;
+    dvAw.q = ev.target.value;
+    dvAwRender();
+    var q = dvTp.querySelector('[data-dv-awq]'); q.focus(); q.setSelectionRange(q.value.length, q.value.length);
+  });
   function dvTpOpen(anchor, editTask, worker) {
     dvTpAnchor = anchor;
     dvEditing = editTask || null;
     dvAddingW = !!worker;
     if (worker) {
-      var have = dvOwn().map(function (e) { return e.worker; }).concat(dvExtraW());
-      el('dv-tp-fields').innerHTML = '<label class="tp-fld"><span class="tp-lab">Worker</span><select class="cell-input need" data-dv-w><option value="">Select…</option>' +
-        WORKERS.filter(function (w) { return have.indexOf(w) === -1; }).sort()
-          .map(function (w) { return '<option>' + Shell.esc(w) + '</option>'; }).join('') + '</select></label>';
+      /* R51: пресети (моя бригада, ростер сайту), пошук, кілька за раз. */
+      dvAw = { preset: 'crew', q: '', pick: Object.create(null) };
+      dvTp.classList.remove('wide');
+      dvAwRender();
       dvTp.classList.add('open');
       dvPlace(dvTp, anchor);
-      dvTp.querySelector('select').focus();
+      var q0 = dvTp.querySelector('[data-dv-awq]'); if (q0) q0.focus();
       return;
     }
     if (editTask) dv.site = dvSiteOf(editTask);
@@ -6966,6 +7088,10 @@
       html += '<label class="tp-fld"><span>Allowance (optional)</span><select data-dv-alwpick><option value="">None — hours</option>' +
         allowancesFor(dv.site).map(function (a) { return '<option>' + Shell.esc(a.name) + '</option>'; }).join('') + '</select></label>';
     }
+    /* R49: коментар до таски на цей день — на всю колонку. */
+    if (editTask) html += '<label class="tp-fld"><span class="tp-lab">Comment for ' + Shell.esc(fmtDay(fromIso(dv.date))) + '</span>' +
+      '<textarea class="cell-input dv-cmt-in" rows="2" data-dv-cmt placeholder="Seen by everyone on this task today">' +
+      Shell.esc(dv.cmt[dvKey() + '|' + editTask] || '') + '</textarea></label>';
     el('dv-tp-fields').innerHTML = html;
     dvTp.classList.toggle('wide', f.length > 1);
     var lc = dvTp.querySelector('.lv-cols'); if (lc) lc.style.setProperty('--lv-n', f.length);
@@ -6983,7 +7109,7 @@
     inp.classList.remove('need'); col.classList.remove('need');
     [].forEach.call(col.querySelectorAll('.lv-opt'), function (x) { x.classList.toggle('on', x === b); });
   });
-  function dvTpClose() { dvTp.classList.remove('open', 'tried'); }
+  function dvTpClose() { dvTp.classList.remove('open', 'tried'); dvAddingW = false; el('dv-tp-done').textContent = 'Done'; }
   /* Нова колонка чи рядок може опинитися за краєм — прокрутити до неї. */
   function dvShowJust() {
     var card = el('dv-card'), x = card && card.querySelector('.dv-just');
@@ -7007,11 +7133,12 @@
   });
   el('dv-tp-done').addEventListener('click', function () {
     if (dvAddingW) {
-      var ws = dvTp.querySelector('[data-dv-w]');
-      if (!ws.value) { ws.classList.add('need'); dvTp.classList.add('tried'); return; }
-      dvExtraW().push(ws.value);
-      dv.just = { at: dv.date, w: ws.value };
+      var ws = Object.keys(dvAw.pick);
+      if (!ws.length) { dvTp.classList.add('tried'); return; }
+      ws.forEach(function (w) { dvExtraW().push(w); });
+      dv.just = { at: dv.date, w: ws[0] };
       dvTpClose();
+      Shell.snackbar(ws.length === 1 ? ws[0] + ' added to ' + fmtDay(fromIso(dv.date)) + '.' : ws.length + ' workers added to ' + fmtDay(fromIso(dv.date)) + '.');
       dvRender();
       dvShowJust();
       return;
@@ -7028,8 +7155,15 @@
     var task = lv.join(' | '), ap = dvTp.querySelector('[data-dv-alwpick]');
     if (dvEditing) {
       var old = dvEditing;
+      var cmtIn = dvTp.querySelector('[data-dv-cmt]'), cmtWas = dv.cmt[dvKey() + '|' + old] || '';
+      var cmtNow = cmtIn ? cmtIn.value.trim() : cmtWas;
+      delete dv.cmt[dvKey() + '|' + old];
+      if (cmtNow) dv.cmt[dvKey() + '|' + task] = cmtNow;
       dvTpClose();
-      if (task === old) return;
+      if (task === old) {
+        if (cmtNow !== cmtWas) { dvRender(); Shell.snackbar(cmtNow ? 'Comment saved.' : 'Comment removed.'); }
+        return;
+      }
       dvOwnAll().forEach(function (e) {
         if (e.task !== old || isLocked(e)) return;
         reopenIfApproved(e);
