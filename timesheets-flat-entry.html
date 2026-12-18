@@ -1131,7 +1131,17 @@
   /* ─── Child rows: the work order first, what it is under it ─────── */
   .tname { display: block; min-width: 0; }
   .tn-code, .tn-rest { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tn-code { font-weight: 500; color: var(--text-main); line-height: 18px; }
+  .tn-code { font-weight: 600; color: var(--text-main); line-height: 18px; }
+  /* R47: вибір таски за рівнями — колонки, у кожному варіанті його поля. */
+  .task-pop.wide { width: 640px; }
+  .lv-cols { display: grid; grid-template-columns: repeat(var(--lv-n, 3), minmax(0, 1fr)); gap: 12px; margin-bottom: 10px; }
+  .lv-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-height: 260px; overflow-y: auto; }
+  .lv-opt { display: block; width: 100%; text-align: left; padding: 6px 8px; border: 1px solid var(--grey-300); border-radius: 6px; background: var(--white); cursor: pointer; font: inherit; }
+  .lv-opt:hover { border-color: var(--grey-400); }
+  .lv-opt.on { border-color: var(--primary); background: var(--bg-blue-light); }
+  .lv-v { display: block; font-size: 13px; font-weight: 500; color: var(--text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lv-d { display: block; font-size: 12px; color: var(--grey-600); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cell-pop.tried .lv-col.need .tp-lab { color: var(--error); }
   .tn-rest { margin-top: 1px; font-size: 12px; line-height: 16px; color: var(--grey-600); }
   .tn-sitex { font-weight: 400; color: inherit; }
   #grid tbody tr.appr .tn-sitex { color: var(--grey-400); }
@@ -1785,6 +1795,50 @@
     ]
   };
   var SITES = Object.keys(SITE_FIELDS);
+  /* R46–R47 (Стейн, 17 грудня): у кожного рівня таски свої поля. Для
+     прототипу — по два-три поля на значення; у продукті до 4 рівнів по
+     5–6 полів. */
+  var LEVEL_INFO = {
+    'WORK-00123': { Description: 'Hull maintenance, port side', Asset: 'MMA Vigilant', Client: 'MMA Offshore' },
+    'WORK-00124': { Description: 'Hydraulics overhaul', Asset: 'Crane 2', Client: 'MMA Offshore' },
+    'WORK-00187': { Description: 'Main deck repairs', Asset: 'MMA Vigilant', Client: 'MMA Offshore' },
+    'WORK-00201': { Description: 'Planned shutdown works', Asset: 'Smelter 3', Client: 'BHP' },
+    'JOB-00451':  { Description: 'Pipeline inspection', Vessel: 'MMA Vigilant ROV' },
+    'JOB-00478':  { Description: 'Riser survey', Vessel: 'MMA Vigilant ROV' },
+    'JOB-00492':  { Description: 'Subsea valve change', Vessel: 'MMA Vigilant ROV' },
+    'CC-1140':    { Description: 'Mechanical maintenance' },
+    'CC-1155':    { Description: 'Electrical maintenance' },
+    'CC-1163':    { Description: 'Shutdown support' },
+    'Repair the machine':     { Code: 'T-110', Discipline: 'Mechanical' },
+    'Replace hydraulic hose': { Code: 'T-118', Discipline: 'Hydraulics' },
+    'Weld handrail section':  { Code: 'T-124', Discipline: 'Boilermaker' },
+    'Deck plating repair':    { Code: 'T-131', Discipline: 'Boilermaker' },
+    'ROV dive':       { Code: 'A-01', Discipline: 'ROV pilot' },
+    'Deck handling':  { Code: 'A-04', Discipline: 'Deck crew' },
+    'Tooling change': { Code: 'A-07', Discipline: 'ROV technician' }
+  };
+  var VALUE_LEVEL = Object.create(null);
+  SITES.forEach(function (k) { SITE_FIELDS[k].forEach(function (f) { f.values.forEach(function (v) { VALUE_LEVEL[v] = VALUE_LEVEL[v] || f.name; }); }); });
+  function levelTip(v) {
+    var info = LEVEL_INFO[v] || {};
+    return '<b>' + Shell.esc(VALUE_LEVEL[v] || 'Task') + '</b> ' + Shell.esc(v) +
+      Object.keys(info).map(function (k) { return '<br><b>' + Shell.esc(k) + '</b> ' + Shell.esc(info[k]); }).join('');
+  }
+  /* R47: один рівень — звичайний dropdown; два і більше — колонки рівнів,
+     у кожному варіанті його поля. attr — атрибут кнопки варіанта. */
+  function lvPicker(site, chosen, attr, keep) {
+    var f = SITE_FIELDS[site] || [];
+    return '<div class="lv-cols">' + f.map(function (x, i) {
+      var vals = chosen[i] && x.values.indexOf(chosen[i]) === -1 ? [chosen[i]].concat(x.values) : x.values;
+      return '<div class="lv-col' + (chosen[i] ? '' : ' need') + '"><span class="tp-lab">' + Shell.esc(x.name) + '</span>' +
+        (keep ? '<input type="hidden" ' + keep + '="' + i + '" value="' + Shell.esc(chosen[i] || '') + '"' + (chosen[i] ? '' : ' class="need"') + '>' : '') +
+        vals.map(function (v) {
+          var info = LEVEL_INFO[v] || {}, d = info.Description || info.Discipline || '';
+          return '<button type="button" class="lv-opt' + (v === chosen[i] ? ' on' : '') + '" ' + attr + '="' + i + '" data-v="' + Shell.esc(v) + '">' +
+            '<span class="lv-v">' + Shell.esc(v) + '</span>' + (d ? '<span class="lv-d">' + Shell.esc(d) + '</span>' : '') + '</button>';
+        }).join('') + '</div>';
+    }).join('') + '</div>';
+  }
 
   /* Each site runs its own allowances, and a claim belongs to one task
      on one day — the same thing a cell is. One per cell. */
@@ -3643,12 +3697,18 @@
   /* `site`, when given, leads the second line — first, so a narrow
      column cuts the path rather than the one thing that tells two rows
      of the same work order apart. */
+  /* R46 (Стейн, 17 грудня): назва таски жирним, решта рівнів нижче;
+     на кожному рівні — своя підказка з його полями. */
   function taskName(t, site) {
     var parts = String(t || '').split(' | ');
+    var ni = parts.length > 1 ? 1 : 0;
+    function part(v) {
+      return '<span class="tn-part" data-tip-html="' + Shell.esc(levelTip(v)) + '">' + Shell.highlight(v, state.q) + '</span>';
+    }
     var rest = [];
     if (site) rest.push('<b class="tn-sitex">' + Shell.highlight(site, state.q) + '</b>');
-    if (parts.length > 1) rest.push(Shell.highlight(parts.slice(1).join(' | '), state.q));
-    return '<span class="tname"><span class="tn-code">' + Shell.highlight(parts[0], state.q) + '</span>' +
+    parts.forEach(function (p, i) { if (i !== ni && p) rest.push(part(p)); });
+    return '<span class="tname"><span class="tn-code">' + part(parts[ni]) + '</span>' +
       (rest.length ? '<span class="tn-rest">' + rest.join(' | ') + '</span>' : '') +
       '</span>';
   }
@@ -6038,7 +6098,9 @@
   function renderTaskPop() {
     var r = tpRow();
     if (!r) return;
-    var html = tpFields(r).map(function (f) {
+    var nLv = (SITE_FIELDS[r.site] || []).length, cols = nLv > 1;
+    tpop.classList.toggle('wide', cols);
+    var html = tpFields(r).filter(function (f) { return !(cols && f.k.indexOf('lvl') === 0); }).map(function (f) {
       var lvl = f.k.indexOf('lvl') === 0;
       var vals = lvl ? f.values : optsFor(r, f.k).map(function (o) { return o.v; });
       var cur = lvl ? (r.levels[Number(f.k.slice(3))] || '') : (r[f.k] || '');
@@ -6049,8 +6111,10 @@
           return '<option' + (v === cur ? ' selected' : '') + '>' + Shell.esc(v) + '</option>';
         }).join('') + '</select></label>';
     }).join('');
+    if (cols) html += lvPicker(r.site, r.levels || [], 'data-tp-lv');
     el('tp-fields').innerHTML = html ||
       '<div class="alw-empty">Choose the site on the row first.</div>';
+    var lc = el('tp-fields').querySelector('.lv-cols'); if (lc) lc.style.setProperty('--lv-n', nLv);
   }
 
   /* The editor follows the cell it belongs to, the way the hours one
@@ -6077,6 +6141,18 @@
   }
   function closeTaskPop() { tpop.classList.remove('open'); tpId = null; }
 
+  el('tp-fields').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-tp-lv]');
+    var r = tpRow();
+    if (!b || !r) return;
+    r.levels = r.levels || [];
+    r.levels[Number(b.getAttribute('data-tp-lv'))] = b.getAttribute('data-v');
+    r.task = r.levels.filter(Boolean).join(' | ');
+    if (makeCurrent(r)) return;
+    renderTaskPop();
+    render();
+    anchorTaskPop();
+  });
   el('tp-fields').addEventListener('change', function (ev) {
     var sel = ev.target.closest('[data-tp]');
     var r = tpRow();
@@ -6880,22 +6956,33 @@
     var html = (mine.length > 1 && !editTask
       ? '<label class="tp-fld"><span class="tp-lab">Site</span><select class="cell-input" data-dv-sitepick>' +
         mine.map(function (x) { return '<option' + (x === dv.site ? ' selected' : '') + '>' + Shell.esc(x) + '</option>'; }).join('') +
-        '</select></label>' : '') + f.map(function (x, i) {
+        '</select></label>' : '') + (f.length > 1 ? lvPicker(dv.site, cur, 'data-dv-lvb', 'data-dv-lv') : f.map(function (x, i) {
       var vals = cur[i] && x.values.indexOf(cur[i]) === -1 ? [cur[i]].concat(x.values) : x.values;
       return '<label class="tp-fld"><span class="tp-lab">' + Shell.esc(x.name) + '</span><select class="cell-input' + (cur[i] ? '' : ' need') + '" data-dv-lv="' + i + '">' +
         '<option value="">Select…</option>' + vals.map(function (v) { return '<option' + (v === cur[i] ? ' selected' : '') + '>' + Shell.esc(v) + '</option>'; }).join('') +
         '</select></label>';
-    }).join('');
+    }).join(''));
     if (dv.mode === 'col' && !editTask) {
       html += '<label class="tp-fld"><span>Allowance (optional)</span><select data-dv-alwpick><option value="">None — hours</option>' +
         allowancesFor(dv.site).map(function (a) { return '<option>' + Shell.esc(a.name) + '</option>'; }).join('') + '</select></label>';
     }
     el('dv-tp-fields').innerHTML = html;
+    dvTp.classList.toggle('wide', f.length > 1);
+    var lc = dvTp.querySelector('.lv-cols'); if (lc) lc.style.setProperty('--lv-n', f.length);
     dvTp.classList.add('open');
     /* Під тим, з чого відкрили, як попап таски в основних таблицях. */
     dvPlace(dvTp, anchor);
-    var s0 = dvTp.querySelector('select'); if (s0) s0.focus();
+    var s0 = dvTp.querySelector('select, .lv-opt'); if (s0) s0.focus();
   }
+  el('dv-tp-fields').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-dv-lvb]');
+    if (!b) return;
+    var i = b.getAttribute('data-dv-lvb'), col = b.closest('.lv-col');
+    var inp = col.querySelector('[data-dv-lv]');
+    inp.value = b.getAttribute('data-v');
+    inp.classList.remove('need'); col.classList.remove('need');
+    [].forEach.call(col.querySelectorAll('.lv-opt'), function (x) { x.classList.toggle('on', x === b); });
+  });
   function dvTpClose() { dvTp.classList.remove('open', 'tried'); }
   /* Нова колонка чи рядок може опинитися за краєм — прокрутити до неї. */
   function dvShowJust() {
@@ -6914,6 +7001,9 @@
   });
   el('dv-tp-cancel').addEventListener('click', function () {
     [].slice.call(dvTp.querySelectorAll('select')).forEach(function (x) { x.value = ''; x.classList.add('need'); });
+    [].slice.call(dvTp.querySelectorAll('input[data-dv-lv]')).forEach(function (x) { x.value = ''; x.classList.add('need'); });
+    [].slice.call(dvTp.querySelectorAll('.lv-opt.on')).forEach(function (x) { x.classList.remove('on'); });
+    [].slice.call(dvTp.querySelectorAll('.lv-col')).forEach(function (x) { x.classList.add('need'); });
   });
   el('dv-tp-done').addEventListener('click', function () {
     if (dvAddingW) {
@@ -6928,7 +7018,10 @@
     }
     var lv = [].slice.call(dvTp.querySelectorAll('[data-dv-lv]')).map(function (x) { return x.value; });
     if (lv.some(function (v) { return !v; })) {
-      [].slice.call(dvTp.querySelectorAll('[data-dv-lv]')).forEach(function (x) { x.classList.toggle('need', !x.value); });
+      [].slice.call(dvTp.querySelectorAll('[data-dv-lv]')).forEach(function (x) {
+        x.classList.toggle('need', !x.value);
+        var col = x.closest('.lv-col'); if (col) col.classList.toggle('need', !x.value);
+      });
       dvTp.classList.add('tried');
       return;
     }
