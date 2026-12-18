@@ -2574,7 +2574,7 @@
 <div class="row-menu" id="row-menu" role="menu">
   <button type="button" role="menuitem" id="row-menu-drop">
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 4.5h10M6.5 4.5V3.2h3v1.3M4.4 4.5l.6 8.3h6l.6-8.3M6.8 7v3.6M9.2 7v3.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    Remove from this week
+    Remove from all weeks
   </button>
 </div>
 
@@ -2729,7 +2729,7 @@
     var i = titleAt(meta);
     return levelsOf(meta).filter(function (v, n) {
       return v && n !== i && n !== alsoSkip;
-    }).join(' · ');
+    }).join(' | ');
   }
   /* Each site runs its own allowances: an amount is claimed by quantity,
      a check is simply claimed. A claim belongs to one task on one day —
@@ -2817,7 +2817,7 @@
   /* The same name as it is written for a person rather than for a key:
      the pipes are how the levels are joined into something unique, not
      how anybody reads a task out loud. */
-  function saidAs(levels) { return levels.filter(Boolean).join(' \u00b7 '); }
+  function saidAs(levels) { return levels.filter(Boolean).join(' | '); }
   function keyOf(site, sup, levels) { return site + '§' + sup + '§' + pathOf(levels); }
 
   /* ─── The worker's own entries ────────────────────────────────────
@@ -3045,13 +3045,43 @@
   /* Rows this edit has taken off the week. They are only really gone
      once it is saved, so Cancel brings them back with everything else. */
   var removedRows = [];
+  /* ─── Version 2: current tasks (Стейн, 17 грудня; current-tasks-spec.md) ──
+     Додана таска лишається в кожному тижні, починаючи з того, коли її
+     додали, поки воркер її не видалить. Для прототипу поточними стають
+     таски з годинами за останні два тижні. */
+  var CUR = null;   // key -> перший тиждень (ISO понеділка)
+  function curMap() {
+    if (CUR) return CUR;
+    CUR = Object.create(null);
+    var lw = iso(addDays(mondayOf(TODAY), -7));
+    entries.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (e) {
+      if (e.date < lw || CUR[e.key] || !taskMeta[e.key]) return;
+      CUR[e.key] = iso(mondayOf(fromIso(e.date)));
+    });
+    return CUR;
+  }
+  var CUR_TOLD = 'opms-mytime-cur-told', curSaid = null;
+  function curAdd(k) {
+    if (!curMap()[k]) curMap()[k] = iso(mondayOf(days()[0] || TODAY));
+    /* Одне повідомлення на одне додавання, хай скільки тасок у ньому. */
+    if (curSaid) { curSaid.n++; return; }
+    curSaid = { n: 1 };
+    setTimeout(function () {
+      var n = curSaid.n, told = 0;
+      curSaid = null;
+      try { told = Number(localStorage.getItem(CUR_TOLD)) || 0; localStorage.setItem(CUR_TOLD, told + 1); } catch (err) {}
+      Shell.snackbar(told < 3
+        ? (n === 1 ? 'Task added. It stays in every week until you delete it.' : n + ' tasks added. They stay in every week until you delete them.')
+        : (n === 1 ? 'Task added.' : n + ' tasks added.'), { ms: told < 3 ? 6000 : 4000 });
+    }, 0);
+  }
   function weekKeys() {
-    var ds = days().map(iso), out = [], kept = weekNow().empty;
+    var ds = days().map(iso), out = [], kept = weekNow().empty, cur = curMap(), last = ds[ds.length - 1];
     Object.keys(taskMeta).forEach(function (k) {
       if (!matchesQuery(k)) return;
       if (removedRows.indexOf(k) !== -1) return;
       var any = ds.some(function (d) { return hoursFor(k, d) > 0; });
-      if (any || extraRows.indexOf(k) !== -1 || kept[k]) out.push(k);
+      if (any || extraRows.indexOf(k) !== -1 || kept[k] || (cur[k] && cur[k] <= last)) out.push(k);
     });
     return out;
   }
@@ -3327,7 +3357,7 @@
   function allowTip(list) {
     return (list || []).map(function (x) {
       return x.type === 'amount' ? x.name + ' (' + x.qty + ')' : x.name;
-    }).join(' · ');
+    }).join(' | ');
   }
   /* A cell that carries a claim flags itself. */
   function alwDot(key, isoDate) {
@@ -3578,7 +3608,7 @@
         Shell.esc(saidAs(lv) || t.label) + '</span></span>';
     }
     var code = lv[0] || t.label;
-    var rest = lv.slice(1).join(' \u00b7 ');
+    var rest = lv.slice(1).join(' | ');
     return '<span class="tname">' +
       '<span class="tn-code">' + Shell.esc(code) + '</span>' +
       (rest ? '<span class="tn-rest">' + Shell.esc(rest) + '</span>' : '') +
@@ -3899,7 +3929,7 @@
           '<span class="entry-main">' +
             '<span class="entry-code">' + Shell.esc(taskTitle(m)) + '</span>' +
             (taskRest(m) ? '<span class="entry-sub">' + Shell.esc(taskRest(m)) + '</span>' : '') +
-            '<span class="entry-where">' + Shell.esc(m.sup) + ' \u00b7 ' + Shell.esc(m.site) + '</span>' +
+            '<span class="entry-where">' + Shell.esc(m.sup) + ' | ' + Shell.esc(m.site) + '</span>' +
           '</span>' +
           /* No padlock here. On a desktop it answers "why can I not type
              in this cell", asked by hovering; a phone cannot hover, the
@@ -5815,7 +5845,7 @@
   function pickRow(r) {
     var k = keyOf(r.meta.site, r.meta.sup, r.meta.levels);
     var sub = [taskRest(r.meta, r.cardExtra), 'last booked ' + fmtDay(r.when)]
-      .filter(Boolean).join(' · ');
+      .filter(Boolean).join(' | ');
     return '<div class="recent-row pickable" data-pick="' + Shell.esc(k) +
       '" data-site="' + Shell.esc(r.meta.site) + '" data-sup="' + Shell.esc(r.meta.sup) + '">' +
       '<span class="rr-body"><span class="rr-code">' + Shell.esc(r.cardTitle) + '</span>' +
@@ -5898,7 +5928,7 @@
     var html = recent.filter(function (r) { return !madeKeys[keyFor(r.meta.levels)]; })
       .map(function (r) {
         var k = keyFor(r.meta.levels), on = !!ticks[k];
-        var sub = [taskRest(r.meta, r.cardExtra), 'last booked ' + fmtDay(r.when)].filter(Boolean).join(' · ');
+        var sub = [taskRest(r.meta, r.cardExtra), 'last booked ' + fmtDay(r.when)].filter(Boolean).join(' | ');
         return '<div class="recent-row' + (on ? ' sel' : '') + '" data-tick="' + Shell.esc(k) + '">' +
           '<span class="rr-tick">' + ICO_TICK + '</span>' +
           '<span class="rr-body"><span class="rr-code">' + Shell.esc(r.cardTitle) + '</span>' +
@@ -5986,7 +6016,7 @@
         if (!differs) continue;
         group.forEach(function (r, k) {
           if (!vals[k]) return;
-          r.cardTitle = t + ' · ' + vals[k];
+          r.cardTitle = t + ' | ' + vals[k];
           r.cardExtra = i;
         });
         return;
@@ -6171,6 +6201,7 @@
       var k = keyOf(site, sup, p.levels);
       taskMeta[k] = { site: site, sup: sup, levels: p.levels.slice() };
       if (extraRows.indexOf(k) === -1) extraRows.push(k);
+      curAdd(k);
       lastKey = k;
     });
     /* The last one added is the one the cell editor opens on; all of them
@@ -6690,6 +6721,7 @@
     }
     taskMeta[k] = { site: x.site, sup: x.sup, levels: x.levels.slice() };
     if (extraRows.indexOf(k) === -1) extraRows.push(k);
+    curAdd(k);
     if (x.from && draft) {
       Object.keys(draft).forEach(function (dk) {
         if (dk.indexOf(x.from + '|') !== 0) return;
@@ -6747,6 +6779,8 @@
     w.pinned = w.pinned.map(function (p) { return p === oldKey ? k : p; });
     if (w.empty[oldKey]) { delete w.empty[oldKey]; w.empty[k] = true; }
     extraRows = extraRows.map(function (x) { return x === oldKey ? k : x; });
+    /* Змінили таску — поточною стає нова, стара перестає. */
+    if (curMap()[oldKey]) { curMap()[k] = curMap()[oldKey]; delete curMap()[oldKey]; }
     if (liveCell && liveCell.indexOf(oldKey + '|') === 0) {
       liveCell = k + '|' + liveCell.slice(liveCell.lastIndexOf('|') + 1);
     }
@@ -6835,7 +6869,7 @@
          where and when it was worked on the last — rather than one grey
          line carrying all three at once. */
       var where = [Shell.esc(r.meta.site), Shell.esc(r.meta.sup),
-        'last booked ' + fmtDay(r.when)].join(' · ');
+        'last booked ' + fmtDay(r.when)].join(' | ');
       return '<div class="recent-row' + (picked[r.key] ? ' sel' : '') +
         '" data-pickkey="' + Shell.esc(r.key) + '">' +
         '<span class="rr-tick">' + ICO_TICK + '</span>' +
@@ -6855,7 +6889,9 @@
        them twice. There, the line is the press. */
     var all = el('pick-all');
     all.hidden = !list.length;
-    var blank = weekKeys().length === 0;
+    /* Version 2: «Copy all from last week» більше немає — поточні таски
+       вже на тижні самі (спека §3). */
+    var blank = false;
     all.classList.toggle('is-btn', blank);
     if (blank) {
       all.classList.remove('on');
@@ -6923,6 +6959,7 @@
     if (!state.editing) enterEdit();
     keys.forEach(function (k) {
       if (extraRows.indexOf(k) === -1) extraRows.push(k);
+      curAdd(k);
       var m = taskMeta[k];
       delete collapsed[flatKey(m.site, m.sup)];
     });
@@ -6951,8 +6988,8 @@
   function emptyState() {
     return '<div class="ts-empty">' +
       '<div class="ts-empty-ico">' + ICO_EMPTY + '</div>' +
-      '<h3>No timesheet for this week yet</h3>' +
-      '<p>Add the tasks you have worked on and the hours go in beside them.</p>' +
+      '<h3>No tasks yet</h3>' +
+      '<p>Add the tasks you\u2019re working on. They\u2019ll stay here every week.</p>' +
       '<div class="ts-empty-acts">' +
         '<button class="btn-primary" type="button" data-empty="recent">Select recent tasks</button>' +
         '<button class="btn-outline" type="button" data-empty="new">Create a new task</button>' +
@@ -7088,6 +7125,27 @@
   /* Taking back a row this edit added. Empty, it simply goes; with hours
      on it, it is worth asking, because the hours go with it. */
   function dropRow(key) {
+    /* Version 2: кошик прибирає таску з усіх тижнів. Знімок — для Undo. */
+    var snap = { cur: curMap()[key], meta: taskMeta[key], extra: extraRows.indexOf(key) !== -1,
+      entries: entries.filter(function (e) { return e.key === key; }),
+      draft: Object.keys(draft || {}).filter(function (dk) { return dk.indexOf(key + '|') === 0; })
+        .map(function (dk) { return [dk, draft[dk]]; }) };
+    delete curMap()[key];
+    if (snap.cur) setTimeout(function () {
+      Shell.snackbar('Removed from all weeks.', { ms: 6000, action: { label: 'Undo', onClick: function () {
+        curMap()[key] = snap.cur;
+        if (snap.meta) taskMeta[key] = snap.meta;
+        if (snap.extra && extraRows.indexOf(key) === -1) extraRows.push(key);
+        removedRows = removedRows.filter(function (k) { return k !== key; });
+        entries = entries.filter(function (e) { return e.key !== key; }).concat(snap.entries);
+        if (draft) {
+          Object.keys(draft).forEach(function (dk) { if (dk.indexOf(key + '|') === 0) delete draft[dk]; });
+          snap.draft.forEach(function (p) { draft[p[0]] = p[1]; });
+        }
+        render(); syncEditBar();
+        Shell.snackbar('Restored.');
+      } } });
+    }, 0);
     var added = extraRows.indexOf(key) !== -1;
     extraRows = extraRows.filter(function (k) { return k !== key; });
     /* Removing the row is the other way out of a task that would not
@@ -7140,7 +7198,7 @@
     rowMenuKey = key; rowMenuPend = pend; rowMenuBtn = btn;
     btn.classList.add('on');
     el('row-menu-drop').lastChild.textContent = pend != null
-      ? ' Remove this row' : ' Remove from this week';
+      ? ' Remove this row' : ' Remove from all weeks';
     placePop(rowMenu, btn, true);
   }
   document.addEventListener('click', function (e) {
@@ -7175,11 +7233,12 @@
        a Save, the press is the removal — and a row taken off by a
        misplaced click is a row somebody has to notice is gone before
        they can ask for it back. */
-    askConfirm('Remove this task?',
+    /* Version 2: таска зникає з усіх тижнів; години інших тижнів лишаються. */
+    askConfirm('Remove this task from all weeks?',
       hours ? saidAs(m.levels) + ' has ' + fmtHours(hours) + ' h on it this week.'
             : saidAs(m.levels) + ' has no hours on it this week.',
-      (hours ? ['The hours entered against it are removed with it.'] : []).concat(
-      ['There is no Save to hold this back &mdash; it happens now. ' +
+      (hours ? ['The hours entered against it this week are removed with it.'] : []).concat(
+      ['It stops coming back every week. Hours in other weeks stay as they are.',
        'Undo is offered for a few seconds afterwards.']),
       function () { removeRow(key); });
   }
@@ -7237,6 +7296,12 @@
      is how a tour is read. */
   function onPhone() { return document.body.classList.contains('is-narrow'); }
   var WEEK_TIPS = [
+    /* Version 2: перша підказка — про те, що таски переходять самі. */
+    { find: function () {
+        return onPhone() ? dayList.querySelector('.dgroup-head') : gridBody.querySelector('td.col-task');
+      },
+      h: 'Your tasks carry over',
+      p: 'Your tasks carry over to every week. Delete the ones you\u2019ve finished.' },
     { find: function () {
         return onPhone()
           ? dayList.querySelector('[data-mrow]:not([aria-disabled])')
@@ -7274,9 +7339,8 @@
         return gridBody.querySelector('[data-empty="recent"]') ||
                addMenu.querySelector('[data-addmode="recent"]');
       },
-      h: 'Start from last week',
-      p: 'Bring over the tasks you worked on before \u2014 all of them, or just a few. ' +
-         'The hours stay behind.' },
+      h: 'Pick your tasks',
+      p: 'Bring over the tasks you work on. They stay on every week until you delete them.' },
     { find: function () {
         if (onPhone()) return document.getElementById('m-add');
         return gridBody.querySelector('[data-empty="new"]') ||
@@ -7288,7 +7352,7 @@
   ];
   var COACH = WEEK_TIPS;
   var coach = el('coach'), coachRing = el('coach-ring'), coachAt = -1;
-  var COACH_SEEN = 'opms-mytime-tips';
+  var COACH_SEEN = 'opms-mytime-tips-v2';
   var EMPTY_SEEN = 'opms-mytime-tips-empty';
   function coachClose() {
     coach.classList.remove('open');
