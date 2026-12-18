@@ -4146,10 +4146,9 @@
   /* In the order the weeks themselves come, which is the order the
      reader is holding in their head when they open the list. */
   var QUICK = [
-    { k: 'lastweek', label: 'Last week' },
+    /* Тетяна, 18 грудня: однаково з Supervisor — Current, Previous, Next, Custom (до 14 днів). */
     { k: 'week',     label: 'Current week' },
-    /* Nothing is booked on it yet, which is the point: it is how the
-       empty timesheet is reached without inventing a switch for it. */
+    { k: 'lastweek', label: 'Previous week' },
     { k: 'nextweek', label: 'Next week' }
   ];
 
@@ -4158,6 +4157,20 @@
   function weekStartIso(n) { return iso(addDays(mondayOf(TODAY), -7 * n)); }
   function weekEndIso(n) { return iso(addDays(mondayOf(TODAY), -7 * n + 6)); }
 
+  /* Тетяна, 18 грудня: пояснити перенесення не один раз, а коли
+     відкриваєш тиждень, де є таски без годин, — перші 3 рази. */
+  var CARRY_TOLD = 'opms-carry-told';
+  function tellCarry() {
+    /* Таски без годин цього тижня, які прийшли самі. */
+    var ds = days().map(iso), cur = curMap();
+    var has = weekKeys().some(function (k) { return cur[k] && !ds.some(function (d) { return hoursFor(k, d) > 0; }); });
+    if (!has) return;
+    var n = 0;
+    try { n = Number(localStorage.getItem(CARRY_TOLD)) || 0; } catch (err) {}
+    if (n >= 3) return;
+    try { localStorage.setItem(CARRY_TOLD, n + 1); } catch (err) {}
+    Shell.snackbar('Tasks carry over to every week. Delete the ones you\u2019ve finished.', { ms: 7000 });
+  }
   function rangeBounds() {
     if (state.range === 'week')     return { from: weekStartIso(0), to: weekEndIso(0) };
     if (state.range === 'lastweek') return { from: weekStartIso(1), to: weekEndIso(1) };
@@ -4198,7 +4211,7 @@
      month are the periods people book in, and past that the table is
      unreadable and the mobile view has nowhere to put it. Counted
      inclusively, so a start date and the thirty days after it. */
-  var MAX_SPAN = 31;
+  var MAX_SPAN = 14;
   function lastAllowed(fromIso_) {
     return iso(addDays(fromIso(fromIso_), MAX_SPAN - 1));
   }
@@ -4283,6 +4296,7 @@
         render();
         /* Landing on a week with nothing on it is its own first visit. */
         maybeEmptyTips();
+        tellCarry();
       });
       return;
     }
@@ -4342,6 +4356,7 @@
       syncDateLabel();
       render();
       if (typeof maybeEmptyTips === 'function') maybeEmptyTips();
+      tellCarry();
     });
   }
   document.getElementById('m-prev').addEventListener('click', function () { stepWeek(-1); });

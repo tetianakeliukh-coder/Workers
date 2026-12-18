@@ -669,6 +669,8 @@
       why: 'Decides which fields Add task asks for.' },
     { kind: 'Question', q: 'Editing an Approved line sends it back to Submitted. OK?',
       why: 'It then needs approving again.' },
+    { kind: 'Question', q: 'When does a task stop carrying over by itself?',
+      why: 'Worker moved to another site, or the Work Order closed: now it carries on until someone deletes it.' },
     { kind: 'Question', q: 'Add task and Add entry: pick several workers at once, or one?',
       why: 'For now the prototype takes one worker.' },
     { kind: 'Question', q: 'Which statuses stay in the flat model?' },

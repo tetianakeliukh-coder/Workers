@@ -2536,6 +2536,7 @@
   function bounds() {
     if (state.range === 'week') return weekBounds(0);
     if (state.range === 'lastweek') return weekBounds(1);
+    if (state.range === 'nextweek') return weekBounds(-1);
     if (state.range === 'custom' && state.from && state.to) return { from: state.from, to: state.to };
     return null;
   }
@@ -5295,8 +5296,10 @@
   window.addEventListener('resize', syncScrollEdges);
 
   var RANGES = [
+    /* Тетяна, 18 грудня: однаково для всіх — Current, Previous, Next, Custom (до 14 днів). */
     { k: 'week',     label: 'Current week' },
-    { k: 'lastweek', label: 'Last week' },
+    { k: 'lastweek', label: 'Previous week' },
+    { k: 'nextweek', label: 'Next week' },
     { k: 'all',      label: 'All time', entries: true }
   ];
   var CHECK = '<svg class="dd-check" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3.5 3.5L13 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -5373,7 +5376,20 @@
     unpinAll();
     if (view === 'day') dv.date = dvDefaultDate();
     render();
+    tellCarry(view !== 'list' && curStubs().length > 0);
   }
+  /* Тетяна, 18 грудня: пояснити перенесення не один раз, а коли
+     відкриваєш тиждень, де є таски без годин, — перші 3 рази. */
+  var CARRY_TOLD = 'opms-carry-told';
+  function tellCarry(has) {
+    if (!has) return;
+    var n = 0;
+    try { n = Number(localStorage.getItem(CARRY_TOLD)) || 0; } catch (err) {}
+    if (n >= 3) return;
+    try { localStorage.setItem(CARRY_TOLD, n + 1); } catch (err) {}
+    Shell.snackbar('Tasks carry over to every week. Delete the ones that are done.', { ms: 7000 });
+  }
+
   function pickDay(k) {
     if (!cpick.from || cpick.to || k < cpick.from) { cpick = { from: k, to: null }; hoverIso = null; renderCal(); return; }
     cpick.to = k;
@@ -7397,6 +7413,9 @@
     dvRender();
     dvShowJust();
   });
+
+  /* Перший вхід — та сама підказка про перенесення. */
+  setTimeout(function () { tellCarry(view !== 'list' && curStubs().length > 0); }, 900);
 
 })();
 </script>
