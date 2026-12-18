@@ -1473,7 +1473,7 @@
           <!-- R23 (Стейн, 16 грудня): «the main thing for the entries page is
                exporting and bulk status changes». Експорт — того, що зараз
                на екрані після фільтрів. -->
-          <button class="btn-secondary" type="button" id="btn-export" hidden>
+          <button class="btn-secondary" type="button" id="btn-export" hidden data-tip="Exports everything that matches the filters — set them first">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5v7.5M5 7l3 3 3-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 11.5v1a1 1 0 001 1h8a1 1 0 001-1v-1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
             Export
           </button>
@@ -2132,6 +2132,20 @@
 
     return out;
   })();
+  /* R39: All entries — звіт за всю історію. Для прототипу — пів року
+     попередніх тижнів за зразком цього: два тижні тому ще Approved,
+     раніше — Finalised. */
+  (function () {
+    var base = ENTRIES.slice(), n = 0;
+    for (var w = 2; w <= 26; w++) {
+      base.forEach(function (e) {
+        var d = iso(addDays(fromIso(e.date), -7 * w));
+        ENTRIES.push(Object.assign({}, e, { id: 'h' + (++n), date: d,
+          status: w <= 3 ? 'Approved' : 'Finalised', comment: '',
+          allowances: (e.allowances || []).map(function (a) { return Object.assign({}, a); }) }));
+      });
+    }
+  })();
   ['Nguyen, Linh', 'Kowalski, Adam', 'Haddad, Sara', 'Okoro, Daniel', 'Patel, Ravi', 'Fischer, Jonas']
     .forEach(function (x) { if (WORKERS.indexOf(x) === -1) WORKERS.push(x); });
 
@@ -2189,6 +2203,9 @@
   /* Two levels: the first is the list in the review dialog, the second
      splits its pane. A third had nowhere to go. */
   var MAX_GROUPS = 2;
+  function noFilters() {
+    return { status: Object.create(null), sup: Object.create(null), site: Object.create(null), worker: Object.create(null) };
+  }
   var state = {
     tab: MINE ? 'mine' : 'team',
     mode: 'period',
@@ -2201,7 +2218,7 @@
     groups: { mine: [], team: [] },
     /* Empty means every value, the way a filter with nothing ticked
        always does. */
-    filters: { status: Object.create(null), sup: Object.create(null) },
+    filters: noFilters(),
     /* Iteration 3: other supervisors' hours, and the state between
        picking rows and approving them. */
     allHours: false,
@@ -2475,6 +2492,11 @@
         if (!noTab && etabOf(e) !== state.etab) return false;
       } else if (anyOn(state.filters.status) && !state.filters.status[entryState(e)]) return false;
       if (anyOn(state.filters.sup) && !state.filters.sup[e.sup]) return false;
+      /* R40: на All entries — ще Site і Worker. */
+      if (state.mode === 'list') {
+        if (anyOn(state.filters.site) && !state.filters.site[e.site]) return false;
+        if (anyOn(state.filters.worker) && !state.filters.worker[e.worker]) return false;
+      }
       if (!q) return true;
       return columns().concat(groups().map(field)).some(function (f) {
         return String(f.get(e)).toLowerCase().indexOf(q) !== -1;
@@ -4620,6 +4642,12 @@
     }
     var fresh = list.filter(function (e) { return !(e.id in pinnedAt) && isLoose(e); });
     var settled = list.filter(function (e) { return !(e.id in pinnedAt) && !isLoose(e); });
+    /* R39: по 50 записів, новіші спершу; далі — підвантаження при
+       прокрутці. Інший набір (вкладка, дата, фільтри, пошук) — знову 50. */
+    var sig = [state.etab, state.range, state.from, state.to, state.q, JSON.stringify(state.filters), g.join()].join('\u0001');
+    if (sig !== page.sig) { page.sig = sig; page.n = PAGE; }
+    page.total = settled.length;
+    settled = settled.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }).slice(0, page.n);
     if (!g.length) pairUp(settled).forEach(function (p) { out.push.apply(out, pairRows(p)); });
     else walk(nest(settled, g), 1, '');
     var head = [];
@@ -4636,6 +4664,17 @@
     finish(shown, list, openKeys);
   }
 
+  var PAGE = 50, page = { n: PAGE, total: 0, sig: '' };
+  function moreOnScroll(box) {
+    if (state.mode !== 'list' || page.n >= page.total) return;
+    var r = box === window ? document.documentElement.scrollHeight - window.innerHeight - window.scrollY
+                           : box.scrollHeight - box.clientHeight - box.scrollTop;
+    if (r > 240) return;
+    page.n += PAGE;
+    render();
+  }
+  document.querySelector('#table-card .table-scroll').addEventListener('scroll', function () { moreOnScroll(this); });
+  window.addEventListener('scroll', function () { moreOnScroll(window); });
   function finish(shown, list, openKeys) {
     el('grid-note').textContent = state.tab === 'mine'
       ? 'Your own entries. Hours are saved against the day you book them to.'
@@ -4643,9 +4682,10 @@
     var sign = counted(list);
     el('grid-count').textContent = state.reviewing
       ? 'Approving ' + sign.length + ' entr' + (sign.length === 1 ? 'y' : 'ies') + ' | ' + fmtHours(sumOf(sign)) + ' h'
-      : 'Displaying ' + shown + ' ' +
-        (state.mode === 'period' ? 'task' + (shown === 1 ? '' : 's') : 'entr' + (shown === 1 ? 'y' : 'ies')) +
-        ' | ' + fmtHours(sumOf(list)) + ' h';
+      : state.mode === 'list'
+        ? 'Showing ' + Math.min(page.n, page.total).toLocaleString('en-US') + ' of ' + page.total.toLocaleString('en-US') +
+          ' entr' + (page.total === 1 ? 'y' : 'ies') + ' | ' + fmtHours(sumOf(list)) + ' h'
+        : 'Displaying ' + shown + ' task' + (shown === 1 ? '' : 's') + ' | ' + fmtHours(sumOf(list)) + ' h';
 
     el('btn-collapse').hidden = !openKeys.length;
     el('btn-collapse').dataset.keys = openKeys.join('\u0000');
@@ -4853,7 +4893,9 @@
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     a.download = 'timesheets-' + iso(TODAY) + '.csv';
     if (!window.__noDownload) a.click();
-    Shell.snackbar('Exported ' + list.length + ' entr' + (list.length === 1 ? 'y' : 'ies') + ' as CSV.');
+    /* R41: усе, що підходить під фільтри, а не лише підвантажене. */
+    Shell.snackbar('Exported ' + list.length.toLocaleString('en-US') + ' entr' + (list.length === 1 ? 'y' : 'ies') +
+      ' as CSV \u2014 everything that matches the filters.');
   });
 
   el('all-hours').addEventListener('change', function () {
@@ -4920,6 +4962,15 @@
   /* Two lists in one panel: what state the entry is in, and whose crew
      it belongs to. The supervisors offered are the ones actually in the
      period, not every name in the system. */
+  function inPlay(k) {
+    var seen = Object.create(null), out = [];
+    /* Лише значення, які є серед записів, що їх цей супервайзер бачить. */
+    ENTRIES.forEach(function (e) {
+      if (foreign(e) && !showAll()) return;
+      if (e[k] && !seen[e[k]]) { seen[e[k]] = true; out.push(e[k]); }
+    });
+    return out.sort();
+  }
   function supsInPlay() {
     var seen = Object.create(null), out = [];
     ENTRIES.forEach(function (e) { if (e.sup && !seen[e.sup]) { seen[e.sup] = true; out.push(e.sup); } });
@@ -4934,7 +4985,7 @@
   }
   function fltCount() {
     var n = 0;
-    (state.mode === 'list' ? ['sup'] : ['status', 'sup']).forEach(function (g) {
+    (state.mode === 'list' ? ['site', 'sup', 'worker'] : ['status', 'sup']).forEach(function (g) {
       for (var k in state.filters[g]) { if (state.filters[g][k]) n++; }
     });
     return n;
@@ -4943,8 +4994,12 @@
     el('flt-panel').innerHTML =
       (state.mode === 'list' ? '' : '<div class="gb-head">Status</div>' +
         STATE_ORDER.map(function (s) { return fltRow('status', s); }).join('')) +
+      (state.mode === 'list' ? '<div class="gb-head">Site</div>' +
+        inPlay('site').map(function (s) { return fltRow('site', s); }).join('') : '') +
       '<div class="gb-head">Supervisor</div>' +
-      supsInPlay().map(function (s) { return fltRow('sup', s); }).join('');
+      supsInPlay().map(function (s) { return fltRow('sup', s); }).join('') +
+      (state.mode === 'list' ? '<div class="gb-head">Worker</div>' +
+        inPlay('worker').map(function (s) { return fltRow('worker', s); }).join('') : '');
     var n = fltCount();
     el('flt-count').textContent = n;
     el('flt-count').classList.toggle('is-off', !n);
@@ -5003,7 +5058,7 @@
   el('flt-trigger').addEventListener('click', function (e) { e.stopPropagation(); openOnly(fltWrap); });
   el('flt-clear').addEventListener('click', function (e) {
     e.stopPropagation();
-    state.filters = { status: Object.create(null), sup: Object.create(null) };
+    state.filters = noFilters();
     unpinAll();
     render();
   });
@@ -6115,7 +6170,7 @@
        clean in the other view. The date and Add task sit beside the
        switch, belong to both views, and stay. */
     if (state.mode !== was) {
-      state.filters = { status: Object.create(null), sup: Object.create(null) };
+      state.filters = noFilters();
       state.q = '';
       el('search').value = '';
     }
@@ -6129,7 +6184,7 @@
   el('btn-entries').addEventListener('click', function () {
     backView = view === 'day' ? 'day' : 'period';
     if (view === 'day') dvLeave();
-    state.filters = { status: Object.create(null), sup: Object.create(null) };
+    state.filters = noFilters();
     state.q = ''; el('search').value = '';
     setMode('list');
     collapsed = Object.create(null);
@@ -6139,7 +6194,7 @@
   });
   el('crumb-back').addEventListener('click', function (e) {
     e.preventDefault();
-    state.filters = { status: Object.create(null), sup: Object.create(null) };
+    state.filters = noFilters();
     state.q = ''; el('search').value = '';
     clearPick();
     if (backView === 'day') { setMode('period'); dvOpenDay(dvDefaultDate()); return; }
