@@ -2250,6 +2250,13 @@
      naming a task, and no allowances anywhere. Off, the screen is the
      whole thing the sites run today. -->
 <!-- Kept but out of the dock (19 Nov): Release says which version this is. -->
+<!-- Version 1 — перший реліз, як його бачив Стейн (TMS-02-i3).
+     Version 2 — current tasks (Стейн, 17 грудня). -->
+<div class="vp-switch" id="ver-switch" role="group" aria-label="Release">
+  <span class="sw-label">Version</span>
+  <button type="button" data-go="rounds/TMS-02-i3/my-timesheets.html" data-ver="1">Version 1</button>
+  <button type="button" data-go="my-timesheets.html" data-ver="2">Version 2</button>
+</div>
 <div class="vp-switch" id="iter-switch" role="group" aria-label="First iteration" data-dock="off">
   <button type="button" data-iter="1" class="on">On</button>
   <button type="button" data-iter="0">Off</button>
@@ -2654,6 +2661,22 @@
   }
 
   var TODAY = startOfDay(new Date());
+  /* Перемикач версій: знімок у rounds/ і живий файл посилаються один на одного.
+     Локально (сервер з кореня OPMS) знімок лежить у workers/rounds/. */
+  (function () {
+    var sw = document.getElementById('ver-switch');
+    if (!sw) return;
+    var path = location.pathname, frozen = path.indexOf('/rounds/') !== -1;
+    var v1 = sw.querySelector('[data-ver="1"]'), v2 = sw.querySelector('[data-ver="2"]');
+    var localRoot = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && path.indexOf('/workers/') !== 0;
+    if (frozen) { v1.setAttribute('data-go', 'my-timesheets.html'); v2.setAttribute('data-go', '../../my-timesheets.html'); }
+    else if (localRoot) v1.setAttribute('data-go', 'workers/rounds/TMS-02-i3/my-timesheets.html');
+    (frozen ? v1 : v2).classList.add('on');
+    sw.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-go]');
+      if (b && !b.classList.contains('on')) location.href = b.getAttribute('data-go');
+    });
+  })();
   var THIS_MON = mondayOf(TODAY);
 
   /* ─── Sites, their custom fields and their supervisors ─────────────
