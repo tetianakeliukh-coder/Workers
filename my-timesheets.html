@@ -3126,8 +3126,8 @@
     var ds = days().map(iso), out = [], kept = weekNow().empty, cur = curMap(), last = ds[ds.length - 1];
     Object.keys(taskMeta).forEach(function (k) {
       if (!matchesQuery(k)) return;
-      if (removedRows.indexOf(k) !== -1) return;
       var any = ds.some(function (d) { return hoursFor(k, d) > 0; });
+      if (removedRows.indexOf(k) !== -1 && !any) return;
       if (any || extraRows.indexOf(k) !== -1 || kept[k] || (cur[k] && cur[k] <= last)) out.push(k);
     });
     return out;
@@ -3579,7 +3579,7 @@
        only item in the menu is unavailable, the dots are unavailable:
        a menu that opens on nothing is worse than a button that is
        plainly off. */
-    if (rowLocked(key)) {
+    if (rowLocked(key) && !curMap()[key]) {
       return '<span class="drop-wrap" data-tip="One of these days has been handed in, ' +
         'so the task has to stay">' +
         '<button class="row-drop" type="button" disabled aria-label="No actions for this task">' +
@@ -4996,13 +4996,16 @@
       if (any) delete w.empty[k]; else w.empty[k] = true;
     });
     /* A row taken off the week is off it: it is not kept as an empty one. */
+    /* Version 2: «Remove from all weeks» зупиняє перенесення і прибирає
+       відкриті години цього тижня. Інші тижні й здані дні лишаються. */
     removedRows.forEach(function (k) {
       delete w.empty[k];
       w.pinned = w.pinned.filter(function (x) { return x !== k; });
       for (var i = entries.length - 1; i >= 0; i--) {
-        if (entries[i].key === k) entries.splice(i, 1);
+        var en = entries[i];
+        if (en.key === k && ds.indexOf(en.date) !== -1 && !cellLocked(k, en.date)) entries.splice(i, 1);
       }
-      delete taskMeta[k];
+      if (!entries.some(function (en) { return en.key === k; })) delete taskMeta[k];
     });
   }
 
@@ -7352,7 +7355,7 @@
 
   function askRemoveRow(key) {
     var m = taskMeta[key];
-    var hours = days().reduce(function (n, d) { return n + hoursFor(key, iso(d)); }, 0);
+    var hours = days().reduce(function (n, d) { return n + (cellLocked(key, iso(d)) ? 0 : hoursFor(key, iso(d))); }, 0);
     /* Asked every time, hours or no hours. With nothing held back until
        a Save, the press is the removal — and a row taken off by a
        misplaced click is a row somebody has to notice is gone before
@@ -7363,7 +7366,7 @@
     askConfirm('Remove this task from all weeks?',
       hours ? saidAs(m.levels) + ' has ' + fmtHours(hours) + ' h on it this week.'
             : '',
-      ['The hours entered against it this week are removed with it.',
+      ['Open hours this week are removed with it. Approved days stay.',
        'It stops coming back every week. Hours in other weeks stay as they are.',
        'Undo is offered for a few seconds afterwards.'],
       function () { removeRow(key); });
