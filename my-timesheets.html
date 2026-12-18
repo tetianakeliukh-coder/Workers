@@ -4431,8 +4431,6 @@
     addFromDay = dayIso ||
       (document.body.classList.contains('is-narrow') ? landingDay() : null);
     if (!isInline()) { openAdd(dayIso, null); return; }
-    openWherePop(document.getElementById('m-add'));
-    return;
     var host = document.getElementById('device-frame') || document.body;
     if (addMenu.parentNode !== host) host.appendChild(addMenu);
     /* Opened on the next tick, so the click that opened it has finished
