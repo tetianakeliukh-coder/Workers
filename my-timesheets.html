@@ -237,7 +237,7 @@
   #btn-new-task svg { color: var(--white); }
   /* Only the variant that opens a menu says there is one. */
   #btn-new-task .tp-caret { display: none; }
-  body.addlayout-inline #btn-new-task .tp-caret { display: inline-flex; color: var(--white); }
+  body.addlayout-inline #btn-new-task .tp-caret { display: none; }
   .add-menu {
     display: none; position: absolute; z-index: 420; top: calc(100% + 6px); right: 0;
     min-width: 232px; padding: 4px; border-radius: 10px; background: var(--white);
@@ -523,7 +523,7 @@
   }
   .tn-code {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
-    overflow: hidden; font-weight: 500; color: var(--text-main); line-height: 18px;
+    overflow: hidden; font-weight: 600; color: var(--text-main); line-height: 18px;
   }
   .tn-rest {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
@@ -2531,7 +2531,7 @@
 
 <!-- ── Where a new row goes: the two answers that make a timesheet ── -->
 <div class="cell-pop where-pop" id="where-pop" role="dialog" aria-label="Where this task goes">
-  <div class="pop-title">Add a task</div>
+  <div class="pop-title">Add task</div>
   <div class="fld">
     <label class="fld-label" for="wp-site">Site<span class="req">*</span></label>
     <select id="wp-site"></select>
@@ -2542,7 +2542,7 @@
   </div>
   <div class="tp-foot">
     <button class="btn-ghost" type="button" data-wpclose>Cancel</button>
-    <button class="btn-primary" type="button" id="wp-go" disabled>Add row</button>
+    <button class="btn-primary" type="button" id="wp-go" disabled>Next</button>
   </div>
 </div>
 
@@ -2740,6 +2740,15 @@
     'Deck handling':  { Code: 'A-04', Discipline: 'Deck crew' },
     'Tooling change': { Code: 'A-07', Discipline: 'ROV technician' }
   };
+
+  /* TMS-02 R9: на кожну частину назви таски — підказка з її полями (1–4). */
+  var VALUE_LEVEL = Object.create(null);
+  SITES.forEach(function (k) { SITE_FIELDS[k].forEach(function (f) { f.values.forEach(function (v) { VALUE_LEVEL[v] = VALUE_LEVEL[v] || f.name; }); }); });
+  function levelTip(v) {
+    var info = LEVEL_INFO[v] || {};
+    return '<b>' + Shell.esc(VALUE_LEVEL[v] || 'Task') + '</b> ' + Shell.esc(v) +
+      Object.keys(info).map(function (k) { return '<br><b>' + Shell.esc(k) + '</b> ' + Shell.esc(info[k]); }).join('');
+  }
 
   /* Which field names the work, per site. A site with no descriptive field
      falls back to its reference, which is index 0 everywhere. */
@@ -3641,9 +3650,14 @@
        second line was a way of ranking levels against each other, and
        the ranking turned out not to exist: which level matters is the
        client's business, not ours. A long name wraps. */
-    if (PROTO.first) {
-      return '<span class="tname"><span class="tn-one">' +
-        Shell.esc(saidAs(lv) || t.label) + '</span></span>';
+    /* TMS-02 R9 (як у Supervisor Timesheets, R46): назва таски жирним,
+       решта рівнів рядком нижче; на кожну частину — підказка з її полями. */
+    var all = levelsOf(m), ti = titleAt(m);
+    function part(v) { return '<span class="tn-part" data-tip-html="' + Shell.esc(levelTip(v)) + '">' + Shell.esc(v) + '</span>'; }
+    var others = all.filter(function (v, n) { return v && n !== ti; }).map(part);
+    if (all[ti]) {
+      return '<span class="tname"><span class="tn-code">' + part(all[ti]) + '</span>' +
+        (others.length ? '<span class="tn-rest">' + others.join(' | ') + '</span>' : '') + '</span>';
     }
     var code = lv[0] || t.label;
     var rest = lv.slice(1).join(' | ');
@@ -4417,6 +4431,8 @@
     addFromDay = dayIso ||
       (document.body.classList.contains('is-narrow') ? landingDay() : null);
     if (!isInline()) { openAdd(dayIso, null); return; }
+    openWherePop(document.getElementById('m-add'));
+    return;
     var host = document.getElementById('device-frame') || document.body;
     if (addMenu.parentNode !== host) host.appendChild(addMenu);
     /* Opened on the next tick, so the click that opened it has finished
@@ -6559,6 +6575,33 @@
      A timesheet is a site and a supervisor, so that is what is asked
      before a row exists to ask it on. */
   var whereAnchor = null;
+  /* Той самий дропдаун, що в рівнях таски, поверх звичайного select:
+     select лишається джерелом правди, вигляд — наш. */
+  function skinSelect(sel) {
+    if (document.body.classList.contains('is-narrow')) return;
+    var col = sel.parentNode.querySelector('.lv-col');
+    if (!col) {
+      col = document.createElement('div'); col.className = 'lv-col';
+      sel.parentNode.insertBefore(col, sel.nextSibling);
+      sel.hidden = true;
+      col.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var o = e.target.closest('.lv-opt');
+        if (o) { sel.value = o.getAttribute('data-v'); col.classList.remove('open'); sel.dispatchEvent(new Event('change', { bubbles: true })); return; }
+        if (e.target.closest('[data-lv-open]') && !sel.disabled) {
+          [].forEach.call(wherePop.querySelectorAll('.lv-col.open'), function (c) { if (c !== col) c.classList.remove('open'); });
+          col.classList.toggle('open');
+        }
+      });
+    }
+    var opts = [].slice.call(sel.options).filter(function (o) { return o.value; });
+    col.classList.toggle('need', !sel.value);
+    col.innerHTML = '<button type="button" class="dd-trigger lv-trig" data-lv-open' + (sel.disabled ? ' disabled' : '') + '><span class="lv-tv">' +
+        Shell.esc(sel.value || 'Select\u2026') + '</span>' + DD_CARET + '</button>' +
+      '<div class="lv-dd" style="min-width: 100%">' + opts.map(function (o) {
+        return '<button type="button" class="lv-opt' + (o.value === sel.value ? ' on' : '') + '" data-v="' + Shell.esc(o.value) + '"><span class="lv-v">' + Shell.esc(o.value) + '</span></button>';
+      }).join('') + '</div>';
+  }
   function openWherePop(anchor) {
     whereAnchor = anchor;
     el('wp-site').innerHTML = '<option value="">Select&hellip;</option>' +
@@ -6567,7 +6610,7 @@
     el('wp-site').value = '';
     renderWhereSups();
     placePop(wherePop, anchor, true);
-    el('wp-site').focus();
+    var f0 = wherePop.querySelector('.lv-trig') || el('wp-site'); f0.focus();
   }
   function renderWhereSups() {
     var site = el('wp-site').value, list = SUPS_BY_SITE[site] || [];
@@ -6576,11 +6619,15 @@
     el('wp-sup').innerHTML = '<option value="">Select&hellip;</option>' +
       list.map(function (x) { return '<option>' + Shell.esc(x) + '</option>'; }).join('');
     el('wp-sup').disabled = !site;
+    /* Один супервайзер на сайті — вибирати нічого. */
+    if (list.length === 1) el('wp-sup').value = list[0];
     el('wp-go').disabled = !site || !el('wp-sup').value;
+    skinSelect(el('wp-site')); skinSelect(el('wp-sup'));
   }
   el('wp-site').addEventListener('change', renderWhereSups);
   el('wp-sup').addEventListener('change', function () {
     el('wp-go').disabled = !el('wp-site').value || !this.value;
+    skinSelect(el('wp-sup'));
   });
   el('wp-go').addEventListener('click', function () {
     var site = el('wp-site').value, sup = el('wp-sup').value;
@@ -7085,12 +7132,13 @@
   });
 
   /* ── The menu the two ways hang off ──────────────────────────── */
+  /* Version 2 (Тетяна, 18 грудня): таски переходять на наступний тиждень
+     самі, тож «Select recent tasks» більше не потрібне — Add task одразу
+     питає, куди таска. */
   el('btn-new-task').addEventListener('click', function (e) {
     if (!isInline()) { openAdd(null, null); return; }
     e.stopPropagation();
-    if (addMenu.parentNode !== addMenuHome) addMenuHome.appendChild(addMenu);
-    var open = addMenu.classList.toggle('open');
-    this.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (wherePop.classList.contains('open')) closeWherePop(); else openWherePop(this);
   });
   addMenu.addEventListener('click', function (e) {
     var b = e.target.closest('[data-addmode]');
