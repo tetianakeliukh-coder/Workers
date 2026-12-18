@@ -669,6 +669,8 @@
       why: 'Decides which fields Add task asks for.' },
     { kind: 'Question', q: 'Editing an Approved line sends it back to Submitted. OK?',
       why: 'It then needs approving again.' },
+    { kind: 'Question', q: 'Add task and Add entry: pick several workers at once, or one?',
+      why: 'For now the prototype takes one worker.' },
     { kind: 'Question', q: 'Which statuses stay in the flat model?' },
     { kind: 'Question', q: 'What replaces the comment on worker + day, without a timesheet?' },
     { kind: 'Question', q: 'A late allowance after Finalised goes in as a new line. OK?' },

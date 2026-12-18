@@ -1913,14 +1913,23 @@
         (keep ? '<input type="hidden" ' + keep + '="' + i + '" value="' + Shell.esc(chosen[i] || '') + '"' + (chosen[i] ? '' : ' class="need"') + '>' : '') +
         '<button type="button" class="dd-trigger lv-trig" data-lv-open><span class="lv-tv">' + Shell.esc(chosen[i] || 'Select\u2026') + '</span>' +
           '<svg class="dd-caret" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
-        '<div class="lv-dd" style="min-width: ' + Math.min(640, 170 * (keys.length + 1)) + 'px">' +
-          '<div class="lv-head"' + grid + '><span>' + Shell.esc(x.name) + '</span>' + keys.map(function (k) { return '<span>' + Shell.esc(k) + '</span>'; }).join('') + '</div>' +
+        '<div class="lv-dd" style="min-width: ' + (keys.length ? Math.min(640, 170 * (keys.length + 1)) + 'px' : '100%') + '">' +
+          (keys.length ? '<div class="lv-head"' + grid + '><span>' + Shell.esc(x.name) + '</span>' + keys.map(function (k) { return '<span>' + Shell.esc(k) + '</span>'; }).join('') + '</div>' : '') +
           vals.map(function (v) {
             var info = LEVEL_INFO[v] || {};
             return '<button type="button" class="lv-opt' + (v === chosen[i] ? ' on' : '') + '" ' + attr + '="' + i + '" data-v="' + Shell.esc(v) + '"' + grid + '>' +
               '<span class="lv-v">' + Shell.esc(v) + '</span>' + keys.map(function (k) { return '<span class="lv-d">' + Shell.esc(info[k] || '') + '</span>'; }).join('') + '</button>';
           }).join('') + '</div></div>';
     }).join('') + '</div>';
+  }
+  /* Поле з одним списком (Worker, Project): той самий вигляд, що й рівень. */
+  function ddList(label, values, chosen, attr) {
+    return '<div class="lv-col' + (chosen ? '' : ' need') + '"><span class="tp-lab">' + Shell.esc(label) + '</span>' +
+      '<button type="button" class="dd-trigger lv-trig" data-lv-open><span class="lv-tv">' + Shell.esc(chosen || 'Select\u2026') + '</span>' +
+        '<svg class="dd-caret" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
+      '<div class="lv-dd" style="min-width: 100%">' + values.map(function (v) {
+        return '<button type="button" class="lv-opt' + (v === chosen ? ' on' : '') + '" ' + attr + ' data-v="' + Shell.esc(v) + '"><span class="lv-v">' + Shell.esc(v) + '</span></button>';
+      }).join('') + '</div></div>';
   }
   /* Відкрити й закрити дропдаун рівня; після вибору поле показує значення.
      Ловимо на захопленні — попапи зупиняють клік на собі. */
@@ -6092,32 +6101,19 @@
     var html = '';
     /* Version 2: у Period супервайзер і сайт уже вибрані в шапці —
        питаємо тільки воркера. */
-    /* Тетяна, 18 грудня: кілька воркерів за раз, як Add worker у Day,
-       і таска в тому ж попапі — одна таска стає поточною кожному. */
+    /* Тетяна, 18 грудня: поки один воркер (кілька за раз — питання до
+       Стейна, Q12; ідеї у wireframes-task-overlay.html). Воркер, Project і
+       таска — одним попапом, ті самі дропдауни, що й рівні. */
     if (state.mode !== 'list') {
       ap.site = state.site || sitesOf(sup)[0] || '';
-      ap.pick = ap.pick || Object.create(null); ap.preset = ap.preset || 'crew'; ap.q = ap.q || ''; ap.levels = ap.levels || [];
-      var pool = ap.preset === 'crew' ? crewOf(sup) : WORKERS.concat(['Ahmed, Omar', 'Jensen, Mia', 'Lopez, Carlos', 'Walker, Ben']);
-      var q = ap.q.toLowerCase();
-      var list = pool.filter(function (w, i, a) { return a.indexOf(w) === i && w !== ME && (!q || w.toLowerCase().indexOf(q) !== -1); }).sort();
-      var n = Object.keys(ap.pick).length, lv = SITE_FIELDS[ap.site] || [];
-      el('ap-fields').innerHTML =
-        '<span class="tp-lab">Workers</span>' +
-        '<div class="seg dv-aw-seg">' +
-          '<button type="button" class="seg-btn' + (ap.preset === 'crew' ? ' on active' : '') + '" data-ap-p="crew">My crew</button>' +
-          '<button type="button" class="seg-btn' + (ap.preset === 'roster' ? ' on active' : '') + '" data-ap-p="roster">Site roster</button></div>' +
-        '<div class="dd-search dv-aw-q"><input type="text" data-ap-q placeholder="Search workers" autocomplete="off" value="' + Shell.esc(ap.q) + '"></div>' +
-        '<div class="dv-aw-list ap-list">' + (list.length ? list.map(function (w) {
-          var on = !!ap.pick[w], i = workerInfo(w);
-          return '<button type="button" class="gb-row' + (on ? ' on' : '') + '" data-ap-pick="' + Shell.esc(w) + '">' +
-            '<span class="cb-box">' + (on ? TICK : '') + '</span><span class="dv-aw-t"><span>' + Shell.esc(w) + '</span>' +
-            '<span class="dv-aw-d">' + Shell.esc(i.position + ' | ' + i.roster) + '</span></span></button>';
-        }).join('') : '<div class="dd-empty">No workers match.</div>') + '</div>' +
-        apSelect('project', 'Project', PROJECTS[ap.site] || [], ap.project) +
+      ap.levels = ap.levels || [];
+      var lv = SITE_FIELDS[ap.site] || [];
+      el('ap-fields').innerHTML = '<div class="lv-cols">' +
+        ddList('Worker', crewOf(sup).filter(function (w) { return w !== ME; }), ap.worker, 'data-ap-w') +
+        ddList('Project', PROJECTS[ap.site] || [], ap.project, 'data-ap-pj') + '</div>' +
         lvPicker(ap.site, ap.levels, 'data-ap-lv');
-      var ready = n && ap.project && lv.every(function (x, i) { return ap.levels[i]; });
-      el('ap-go').disabled = !ready;
-      el('ap-go').textContent = n > 1 ? 'Add for ' + n + ' workers' : 'Add task';
+      el('ap-go').disabled = !(ap.worker && ap.project && lv.every(function (x, i) { return ap.levels[i]; }));
+      el('ap-go').textContent = 'Add task';
       return;
     }
     /* Суперінтендант додає за будь-якого супервайзера; якщо не за того,
@@ -6155,22 +6151,12 @@
   });
   el('ap-fields').addEventListener('click', function (ev) {
     if (!ap || state.mode === 'list') return;
-    var p = ev.target.closest('[data-ap-p]');
-    if (p) { ap.preset = p.getAttribute('data-ap-p'); renderAddPop(); return; }
-    var k = ev.target.closest('[data-ap-pick]');
-    if (k) {
-      var w = k.getAttribute('data-ap-pick'), sc = el('ap-fields').querySelector('.ap-list').scrollTop;
-      if (ap.pick[w]) delete ap.pick[w]; else ap.pick[w] = 1;
-      renderAddPop(); el('ap-fields').querySelector('.ap-list').scrollTop = sc; return;
-    }
+    var w = ev.target.closest('[data-ap-w]');
+    if (w) { ap.worker = w.getAttribute('data-v'); renderAddPop(); return; }
+    var pj = ev.target.closest('[data-ap-pj]');
+    if (pj) { ap.project = pj.getAttribute('data-v'); renderAddPop(); return; }
     var b = ev.target.closest('[data-ap-lv]');
     if (b) { ap.levels[Number(b.getAttribute('data-ap-lv'))] = b.getAttribute('data-v'); renderAddPop(); }
-  });
-  el('ap-fields').addEventListener('input', function (ev) {
-    if (!ap || !ev.target.matches('[data-ap-q]')) return;
-    ap.q = ev.target.value;
-    renderAddPop();
-    var q = el('ap-fields').querySelector('[data-ap-q]'); q.focus(); q.setSelectionRange(q.value.length, q.value.length);
   });
   /* Period: одна таска — поточна кожному вибраному воркеру. */
   var justMany = null;
@@ -6200,7 +6186,7 @@
     var sup = state.asSup ? ap.sup : MY_SUP_();
     if (state.mode !== 'list') {
       var x = ap; closeAddPop();
-      addCurrentFor(Object.keys(x.pick), x.site, state.asSup || sup, x.project, x.levels);
+      addCurrentFor([x.worker], x.site, state.asSup || sup, x.project, x.levels);
       return;
     }
     var seed = { worker: ap.worker, site: ap.site, sup: sup };

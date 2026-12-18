@@ -6701,8 +6701,8 @@
             f.values.map(function (v) { return '<option' + (x.levels[i] === v ? ' selected' : '') + '>' + Shell.esc(v) + '</option>'; }).join('') + '</select>' +
           '<button type="button" class="dd-trigger lv-trig" data-lv-open' + (off ? ' disabled' : '') + '><span class="lv-tv">' + Shell.esc(x.levels[i] || 'Select\u2026') + '</span>' +
             '<svg class="dd-caret" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
-          '<div class="lv-dd" style="min-width: ' + Math.min(640, 170 * (keys.length + 1)) + 'px">' +
-            '<div class="lv-head"' + grid + '><span>' + Shell.esc(f.name) + '</span>' + keys.map(function (k) { return '<span>' + Shell.esc(k) + '</span>'; }).join('') + '</div>' +
+          '<div class="lv-dd" style="min-width: ' + (keys.length ? Math.min(640, 170 * (keys.length + 1)) + 'px' : '100%') + '">' +
+            (keys.length ? '<div class="lv-head"' + grid + '><span>' + Shell.esc(f.name) + '</span>' + keys.map(function (k) { return '<span>' + Shell.esc(k) + '</span>'; }).join('') + '</div>' : '') +
             f.values.map(function (v) {
               var why = (i === fields.length - 1) ? takenIn(x.site, x.sup, x.levels.slice(0, i).concat([v]), x.key || null) : '';
               var info = LEVEL_INFO[v] || {};
