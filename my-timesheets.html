@@ -577,8 +577,26 @@
   }
   /* The list of tasks, as wide as its columns need and no wider. One
      row is one answer, so there is nothing to confirm and no footer. */
-  body.iter-first .cell-pop.task-pop { width: auto; max-width: min(92vw, 900px); padding: 8px; }
-  body.iter-first .task-pop .tp-foot { display: none; }
+  /* TMS-02 R9: поле на рівень з дропдауном — як у Supervisor Timesheets. */
+  /* Дропдаун рівня виходить за межі попапа — список полів його не обрізає. */
+  body:not(.is-narrow) .tp-fields { max-height: none; overflow: visible; }
+  /* Заголовок, як у Supervisor Timesheets. */
+  body:not(.is-narrow) .task-pop .pop-title { display: block; font-size: 14px; font-weight: 600; color: var(--text-main); margin-bottom: 12px; }
+  .lv-cols { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+  .lv-col { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .lv-trig { width: 100%; min-width: 0; justify-content: space-between; }
+  .lv-tv { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lv-dd { display: none; position: absolute; top: 100%; left: 0; z-index: 10; margin-top: 4px; max-height: 280px; overflow-y: auto;
+    padding: 6px 0; border-radius: 8px; background: var(--white); border: 1px solid var(--grey-300); box-shadow: var(--shadow-dropdown); }
+  .lv-col.open .lv-dd { display: block; }
+  .lv-head, .lv-opt { display: grid; gap: 16px; padding: 6px 14px; text-align: left; }
+  .lv-head { font-size: 12px; color: var(--grey-600); }
+  .lv-opt { width: 100%; border: 0; background: none; cursor: pointer; font: inherit; }
+  .lv-opt:hover { background: var(--grey-100); }
+  .lv-opt.on { background: var(--bg-blue-light); }
+  .lv-opt:disabled { cursor: default; opacity: 0.5; background: none; }
+  .lv-v { font-size: 13px; font-weight: 500; color: var(--text-main); }
+  .lv-d { font-size: 13px; color: var(--grey-700); }
   /* On a desktop the first iteration finishes by clicking a row, so
      there is nothing left to confirm. A phone asks by level, and a
      set of four selects with no button is a form with no way out. */
@@ -2702,6 +2720,26 @@
     ]
   };
   var SITES = Object.keys(SITE_FIELDS);
+  /* R47 / TMS-02 R9: поля кожного значення рівня — ті самі, що в Supervisor Timesheets. */
+  var LEVEL_INFO = {
+    'WORK-00123': { Description: 'Hull maintenance, port side', Asset: 'MMA Vigilant', Client: 'MMA Offshore' },
+    'WORK-00124': { Description: 'Hydraulics overhaul', Asset: 'Crane 2', Client: 'MMA Offshore' },
+    'WORK-00187': { Description: 'Main deck repairs', Asset: 'MMA Vigilant', Client: 'MMA Offshore' },
+    'WORK-00201': { Description: 'Planned shutdown works', Asset: 'Smelter 3', Client: 'BHP' },
+    'JOB-00451':  { Description: 'Pipeline inspection', Vessel: 'MMA Vigilant ROV' },
+    'JOB-00478':  { Description: 'Riser survey', Vessel: 'MMA Vigilant ROV' },
+    'JOB-00492':  { Description: 'Subsea valve change', Vessel: 'MMA Vigilant ROV' },
+    'CC-1140':    { Description: 'Mechanical maintenance' },
+    'CC-1155':    { Description: 'Electrical maintenance' },
+    'CC-1163':    { Description: 'Shutdown support' },
+    'Repair the machine':     { Code: 'T-110', Discipline: 'Mechanical' },
+    'Replace hydraulic hose': { Code: 'T-118', Discipline: 'Hydraulics' },
+    'Weld handrail section':  { Code: 'T-124', Discipline: 'Boilermaker' },
+    'Deck plating repair':    { Code: 'T-131', Discipline: 'Boilermaker' },
+    'ROV dive':       { Code: 'A-01', Discipline: 'ROV pilot' },
+    'Deck handling':  { Code: 'A-04', Discipline: 'Deck crew' },
+    'Tooling change': { Code: 'A-07', Discipline: 'ROV technician' }
+  };
 
   /* Which field names the work, per site. A site with no descriptive field
      falls back to its reference, which is index 0 everywhere. */
@@ -6595,6 +6633,7 @@
   function openTaskPop(anchor, id) {
     tpId = id;
     if (id != null) tpRename = null;
+    taskPop.querySelector('.pop-title').textContent = tpRename ? 'Change task' : 'Add task';
     renderTaskPop();
     /* Measured before it is placed, so the row it belongs to can be
        scrolled clear of it first: the point of the panel is to say what
@@ -6648,8 +6687,32 @@
        shaped — one field per level, one to four of them depending on
        the site — because nobody picks a task out of a list that long
        by scrolling it. */
-    if (PROTO.first && !document.body.classList.contains('is-narrow')) {
-      renderTaskTable(x, fields); return;
+    /* TMS-02 R9 (Тетяна, 18 грудня; Figma «Pick a task — board»): поле на
+       рівень, клік відкриває дропдаун — рядок варіант, колонки його поля.
+       Під полем — прихований select, тож вибір іде тим самим шляхом. */
+    if (!document.body.classList.contains('is-narrow')) {
+      el('tp-fields').innerHTML = '<div class="lv-cols">' + fields.map(function (f, i) {
+        var keys = [];
+        f.values.forEach(function (v) { Object.keys(LEVEL_INFO[v] || {}).forEach(function (k) { if (keys.indexOf(k) === -1) keys.push(k); }); });
+        var grid = ' style="grid-template-columns: repeat(' + (keys.length + 1) + ', minmax(0, 1fr))"';
+        var off = i > 0 && !x.levels[i - 1];
+        return '<div class="lv-col' + (x.levels[i] ? '' : ' need') + '"><span class="fld-label">' + Shell.esc(f.name) + '<span class="req">*</span></span>' +
+          '<select id="tp' + i + '" data-tlvl="' + i + '" hidden><option value=""></option>' +
+            f.values.map(function (v) { return '<option' + (x.levels[i] === v ? ' selected' : '') + '>' + Shell.esc(v) + '</option>'; }).join('') + '</select>' +
+          '<button type="button" class="dd-trigger lv-trig" data-lv-open' + (off ? ' disabled' : '') + '><span class="lv-tv">' + Shell.esc(x.levels[i] || 'Select\u2026') + '</span>' +
+            '<svg class="dd-caret" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
+          '<div class="lv-dd" style="min-width: ' + Math.min(640, 170 * (keys.length + 1)) + 'px">' +
+            '<div class="lv-head"' + grid + '><span>' + Shell.esc(f.name) + '</span>' + keys.map(function (k) { return '<span>' + Shell.esc(k) + '</span>'; }).join('') + '</div>' +
+            f.values.map(function (v) {
+              var why = (i === fields.length - 1) ? takenIn(x.site, x.sup, x.levels.slice(0, i).concat([v]), x.key || null) : '';
+              var info = LEVEL_INFO[v] || {};
+              return '<button type="button" class="lv-opt' + (x.levels[i] === v ? ' on' : '') + '" data-tlvb="' + i + '" data-v="' + Shell.esc(v) + '"' + grid +
+                (why ? ' disabled data-tip="' + Shell.esc(why) + '"' : '') + '>' +
+                '<span class="lv-v">' + Shell.esc(v) + '</span>' + keys.map(function (k) { return '<span class="lv-d">' + Shell.esc(info[k] || '') + '</span>'; }).join('') + '</button>';
+            }).join('') + '</div></div>';
+      }).join('') + '</div>';
+      el('tp-done').disabled = !pendDone(x);
+      return;
     }
     el('tp-fields').innerHTML = fields.map(function (f, i) {
       return '<div class="fld"><label class="fld-label" for="tp' + i + '">' +
@@ -6680,6 +6743,18 @@
     nameRow(x);
   });
 
+  /* Рядок дропдауна рівня — те саме, що вибрати значення в select під ним. */
+  el('tp-fields').addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('[data-lv-open]') : null;
+    var col = t && t.closest('.lv-col');
+    [].forEach.call(el('tp-fields').querySelectorAll('.lv-col.open'), function (c) { if (c !== col) c.classList.remove('open'); });
+    if (col) { col.classList.toggle('open'); return; }
+    var b = e.target.closest ? e.target.closest('[data-tlvb]') : null;
+    if (!b || b.disabled) return;
+    var sel = el('tp' + b.getAttribute('data-tlvb'));
+    sel.value = b.getAttribute('data-v');
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  });
   el('tp-fields').addEventListener('change', function (e) {
     var sel = e.target.closest('[data-tlvl]');
     if (!sel) return;
@@ -6692,7 +6767,8 @@
     renderTaskPop();
     renderGrid();
     var next = el('tp-fields').querySelector('#tp' + (i + 1));
-    if (next) next.focus();
+    if (next && !next.hidden) next.focus();
+    else if (next) { var nt = next.parentNode.querySelector('.lv-trig'); if (nt) nt.focus(); }
   });
   el('tp-done').addEventListener('click', function () {
     var x = tpSubject();

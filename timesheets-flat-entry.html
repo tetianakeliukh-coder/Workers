@@ -1757,6 +1757,7 @@
 </div>
 
 <div class="cell-pop task-pop" id="dv-tp" role="dialog" aria-label="Add a task to this day">
+  <div class="add-pop-title" id="dv-tp-title">Add task</div>
   <div id="dv-tp-fields"></div>
   <div class="cp-foot">
     <button class="btn-text" type="button" id="dv-tp-cancel">Clear</button>
@@ -7242,6 +7243,7 @@
     dvTpAnchor = anchor;
     dvEditing = editTask || null;
     dvAddingW = !!worker;
+    el('dv-tp-title').textContent = worker ? 'Add workers' : editTask ? 'Change task' : 'Add task';
     if (worker) {
       /* R51: пресети (моя бригада, ростер сайту), пошук, кілька за раз. */
       dvAw = { preset: 'crew', q: '', pick: Object.create(null) };
